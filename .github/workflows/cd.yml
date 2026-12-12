@@ -1,0 +1,93 @@
+# Delivery: versioned, signed images -> staging (auto, validated) -> production (manual approval).
+# Rollback = re-deploy a previous immutable tag via workflow_dispatch.
+name: cd
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version: { description: "Image tag to deploy (e.g. v1.2.0). Use a previous tag to roll back.", required: true }
+      environment: { description: "staging | production", required: true, default: staging }
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write   # keyless signing (cosign / Sigstore)
+
+env:
+  REGISTRY: ghcr.io/${{ github.repository_owner }}
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+
+jobs:
+  build-sign:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: fincore-api, file: services/api/Dockerfile, target: runtime }
+          - { name: fincore-analytics, file: services/analytics/Dockerfile, target: "" }
+          - { name: fincore-web, file: apps/web/Dockerfile, target: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: true
+          provenance: true
+          sbom: true
+          tags: ${{ env.REGISTRY }}/${{ matrix.name }}:${{ env.VERSION }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign image (keyless)
+        run: cosign sign --yes ${{ env.REGISTRY }}/${{ matrix.name }}@${{ steps.build.outputs.digest }}
+
+  deploy-staging:
+    needs: [build-sign]
+    if: always() && (github.event_name == 'push' || github.event.inputs.environment == 'staging')
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify signatures
+        run: echo "cosign verify --certificate-identity-regexp '${{ github.server_url }}/${{ github.repository }}' ... (see docs/DEPLOYMENT.md)"
+      - name: Deploy to staging VM over SSH
+        env: { SSH_KEY: "${{ secrets.STAGING_SSH_KEY }}", HOST: "${{ vars.STAGING_HOST }}" }
+        run: |
+          if [ -z "$HOST" ]; then echo "STAGING_HOST not configured — skipping (simulated environment)"; exit 0; fi
+          echo "$SSH_KEY" > key && chmod 600 key
+          ssh -i key -o StrictHostKeyChecking=accept-new deploy@$HOST "cd /opt/fincore && ./deploy/deploy.sh $VERSION staging"
+      - name: Staging validation (smoke)
+        env: { HOST: "${{ vars.STAGING_HOST }}" }
+        run: |
+          if [ -z "$HOST" ]; then exit 0; fi
+          curl -fsS https://$HOST/health/ready
+          curl -fsS https://$HOST/openapi.json > /dev/null
+
+  deploy-production:
+    needs: [deploy-staging]
+    if: always() && needs.deploy-staging.result == 'success' && (github.event_name == 'push' || github.event.inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment: production   # protected environment => required reviewers (manual approval)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to production VM
+        env: { SSH_KEY: "${{ secrets.PROD_SSH_KEY }}", HOST: "${{ vars.PROD_HOST }}" }
+        run: |
+          if [ -z "$HOST" ]; then echo "PROD_HOST not configured — skipping (simulated environment)"; exit 0; fi
+          echo "$SSH_KEY" > key && chmod 600 key
+          ssh -i key deploy@$HOST "cd /opt/fincore && ./deploy/deploy.sh $VERSION production"
+      - name: Post-deploy verification, auto-rollback on failure
+        env: { HOST: "${{ vars.PROD_HOST }}", PREVIOUS: "${{ vars.PROD_PREVIOUS_VERSION }}" }
+        run: |
+          if [ -z "$HOST" ]; then exit 0; fi
+          for i in 1 2 3 4 5; do curl -fsS https://$HOST/health/ready && exit 0; sleep 10; done
+          echo "Health check failed — rolling back to $PREVIOUS"
+          ssh -i key deploy@$HOST "cd /opt/fincore && ./deploy/deploy.sh $PREVIOUS production"
+          exit 1

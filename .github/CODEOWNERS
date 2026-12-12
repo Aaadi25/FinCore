@@ -1,0 +1,12 @@
+# Ledger, money movement and calculations require review from the ledger owners
+/services/api/src/modules/ledger/        @fincore/ledger-owners
+/services/api/src/modules/transfers/     @fincore/ledger-owners
+/services/api/src/modules/payments/      @fincore/ledger-owners
+/services/api/migrations/                @fincore/ledger-owners @fincore/dba
+/services/analytics/app/calc/            @fincore/ledger-owners
+# AI artefacts are reviewed software
+/prompts/                                @fincore/ai-owners
+/evals/                                  @fincore/ai-owners
+/services/analytics/app/agent/           @fincore/ai-owners
+/services/api/src/modules/ai/            @fincore/ai-owners
+/.github/workflows/                      @fincore/platform

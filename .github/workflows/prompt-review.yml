@@ -1,0 +1,19 @@
+# Extra gate for PRs that touch prompts, agent definitions, tool schemas or eval datasets.
+name: prompt-review
+on:
+  pull_request:
+    paths: ["prompts/**", "evals/**", "services/analytics/app/agent/**", "services/api/src/modules/ai/**"]
+permissions: { contents: read, pull-requests: write }
+jobs:
+  validate-prompts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Validate prompt files (owner, version, rationale, approved in registry)
+        run: pip install pyyaml && python scripts/validate_prompts.py
+      - name: Require before/after examples in PR body
+        env: { BODY: "${{ github.event.pull_request.body }}" }
+        run: |
+          echo "$BODY" | grep -qi "## before/after" || { echo "PR must include a '## Before/After' section with example outputs (see .github/pull_request_template.md)"; exit 1; }
