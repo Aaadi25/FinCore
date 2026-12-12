@@ -1,0 +1,60 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+/**
+ * Minimal forward-only migration runner. Each file runs in its own transaction and is recorded
+ * with a checksum; editing an applied migration is detected and refused (migration discipline).
+ */
+const here = dirname(fileURLToPath(import.meta.url));
+const dir = process.env.MIGRATIONS_DIR ?? join(here, '..', '..', 'migrations');
+
+export async function migrate(databaseUrl = process.env.DATABASE_URL!): Promise<string[]> {
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  const applied: string[] = [];
+  try {
+    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await client.query('SELECT pg_advisory_lock(727001)');
+    const done = new Map<string, string>(
+      (await client.query('SELECT name, checksum FROM schema_migrations')).rows.map((r) => [r.name, r.checksum]),
+    );
+    for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+      const sql = readFileSync(join(dir, file), 'utf8');
+      const checksum = createHash('sha256').update(sql).digest('hex');
+      if (done.has(file)) {
+        if (done.get(file) !== checksum) throw new Error(`Migration ${file} was modified after being applied`);
+        continue;
+      }
+      await client.query('BEGIN');
+      try {
+        await client.query(sql);
+        await client.query('INSERT INTO schema_migrations(name, checksum) VALUES ($1,$2)', [file, checksum]);
+        await client.query('COMMIT');
+        applied.push(file);
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw new Error(`Migration ${file} failed: ${(e as Error).message}`);
+      }
+    }
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(727001)').catch(() => undefined);
+    await client.end();
+  }
+  return applied;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  migrate()
+    .then((a) => {
+      console.log(a.length ? `Applied: ${a.join(', ')}` : 'Database up to date');
+      process.exit(0);
+    })
+    .catch((e) => {
+      console.error(e.message);
+      process.exit(1);
+    });
+}

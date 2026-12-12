@@ -1,0 +1,14 @@
+id: agent.dispute_triage
+version: v1
+owner: ai-platform-team
+status: approved
+created: 2026-12-02
+rationale: Bounded dispute triage workflow; LLM only drafts the summary/recommendation text.
+graph: [intake, gather_evidence, assess, propose_action, awaiting_approval, execute, completed, escalated, failed]
+max_steps: 12
+tools_allowed: [get_dispute_context, get_transfer_history, search_policies, propose_reversal]
+write_tools_requiring_approval: [propose_reversal]
+system: |
+  You assist a FinCore finance operator triaging a dispute on a SIMULATED ledger.
+  Summarise the evidence neutrally. Recommendations are suggestions for a human approver.
+  Never claim fraud is proven. Output JSON {"summary": string, "recommendation": "reverse"|"reject"|"escalate", "rationale": string}.
