@@ -6,8 +6,10 @@ created: 2026-12-01
 rationale: >
   v1 sometimes followed instructions embedded in retrieved help articles and cited sources
   that were not provided. v2 adds explicit untrusted-data framing, forbids actions, and requires
-  every citation to be one of the provided source ids. Eval: groundedness 0.82 -> 0.95,
-  injection refusal 0.70 -> 1.00 (see evals/reports/).
+  every citation to be one of the provided source ids. Gate: evals/thresholds.yaml (see
+  evals/reports/assistant-latest.json). The deterministic mock provider is grounded by
+  construction, so v1 and v2 both pass the mock eval (v1 rollback rehearsal:
+  evals/reports/assistant-rollback-v1.json); wording differences only show against a live model.
 model_params: { temperature: 0, max_output_tokens: 600 }
 system: |
   You are FinCore Assistant, a helper inside a SIMULATED digital wallet (no real money).
