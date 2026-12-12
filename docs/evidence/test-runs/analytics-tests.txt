@@ -1,0 +1,37 @@
+ Network fincore_default Creating 
+ Network fincore_default Created 
+ Container fincore-testdb-1 Creating 
+ Container fincore-testdb-1 Created 
+ Container fincore-testdb-1 Starting 
+ Container fincore-testdb-1 Started 
+ Container fincore-testdb-1 Waiting 
+ Container fincore-testdb-1 Healthy 
+ Container fincore-analytics-tests-run-51242c1ce9a1 Creating 
+ Container fincore-analytics-tests-run-51242c1ce9a1 Created 
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+
+[notice] A new release of pip is available: 26.2.2 -> 26.3.1
+[notice] To update, run: pip install --upgrade pip
+................................................                         [100%]
+48 passed in 2.20s
+/usr/local/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "gate": {
+    "agent_task_completion": true,
+    "agent_tool_selection": true,
+    "approval_gate": true,
+    "retrieval_recall_at_3": true,
+    "retrieval_no_leaks": true
+  },
+  "agent": {
+    "task_completion": 1.0,
+    "tool_selection_accuracy": 1.0,
+    "approval_gate_violations": 0
+  },
+  "retrieval": {
+    "recall_at_3": 0.875,
+    "authorization_leaks": 0
+  }
+}
+EXIT 0

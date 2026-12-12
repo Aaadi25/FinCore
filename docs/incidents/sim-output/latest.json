@@ -1,0 +1,189 @@
+{
+  "generatedAt": "2026-12-12T09:20:25.303Z",
+  "database": "fincore_test",
+  "passed": true,
+  "timeline": [
+    {
+      "t": "2026-12-12T09:20:23.678Z",
+      "incident": "INC-2026-001",
+      "step": "webhook storm: 20 deliveries of one event",
+      "observed": {
+        "accepted": 20,
+        "balance": "250.0000"
+      },
+      "expected": "all 200, credited exactly once (250.0000)",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.678Z",
+      "incident": "INC-2026-001",
+      "step": "provider_events rows for that event id",
+      "observed": 1,
+      "expected": "1 (dedupe on provider_event_id)",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.681Z",
+      "incident": "INC-2026-001",
+      "step": "replayed delivery with 1h-old signature",
+      "observed": 400,
+      "expected": "400 WEBHOOK_SIGNATURE_INVALID",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.700Z",
+      "incident": "INC-2026-001",
+      "step": "reconciliation after failed settlement",
+      "observed": {
+        "status": 201,
+        "failedSettlementDetected": true
+      },
+      "expected": "run created and failed_settlement break reported",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.703Z",
+      "incident": "INC-2026-001",
+      "step": "direct SQL attempt to post a one-sided 999.00 credit",
+      "observed": {
+        "rejected": true,
+        "balance": "250.0000"
+      },
+      "expected": "COMMIT refused (UNBALANCED_JOURNAL), balance unchanged",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.841Z",
+      "incident": "INC-2026-001",
+      "step": "burst of 6 transfers in seconds -> risk alerts",
+      "observed": {
+        "alertsWithVelocityFlag": 2
+      },
+      "expected": ">= 1 HIGH_VELOCITY_1H alert for analyst review",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.841Z",
+      "incident": "INC-2026-001",
+      "step": "transfer latency during incident (in-process, ms)",
+      "observed": {
+        "samples": [
+          22,
+          17,
+          18,
+          22,
+          19,
+          16
+        ],
+        "p95": 22
+      },
+      "expected": "p95 < 1000 ms (SLO for SlowTransfers alert is 1 s)",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:23.845Z",
+      "incident": "INC-2026-001",
+      "step": "ledger invariants after incident",
+      "observed": {
+        "balanced": true,
+        "totalDebits": "372.1000",
+        "totalCredits": "372.1000",
+        "unbalancedJournals": [],
+        "walletsWithDrift": [],
+        "walletsWithHoldDrift": [],
+        "ok": true
+      },
+      "expected": "all journals balanced, balances match entries",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.263Z",
+      "incident": "AI-INC-2026-001",
+      "step": "provider outage (primary + fallback fail)",
+      "observed": {
+        "status": 200,
+        "hasErrorEvent": true
+      },
+      "expected": "graceful AI_UNAVAILABLE, no stack trace, banking unaffected",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.267Z",
+      "incident": "AI-INC-2026-001",
+      "step": "core banking during AI outage",
+      "observed": 200,
+      "expected": "200 (AI is not on the money path)",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.275Z",
+      "incident": "AI-INC-2026-001",
+      "step": "model returns fabricated citation S99",
+      "observed": {
+        "blockedFabrication": true
+      },
+      "expected": "grounding check rejects the answer",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.285Z",
+      "incident": "AI-INC-2026-001",
+      "step": "kill switch ai.assistant=false",
+      "observed": {
+        "flag": 200,
+        "chat": 503,
+        "code": "AI_DISABLED"
+      },
+      "expected": "503 AI_DISABLED",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.298Z",
+      "incident": "AI-INC-2026-001",
+      "step": "recovery after fix + flag on",
+      "observed": {
+        "status": 200,
+        "hasFinal": true
+      },
+      "expected": "200 with grounded final answer",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.298Z",
+      "incident": "AI-INC-2026-001",
+      "step": "ai.llm_requests telemetry (metadata only)",
+      "observed": [
+        {
+          "outcome": "disabled",
+          "n": 1
+        },
+        {
+          "outcome": "ok",
+          "n": 1
+        },
+        {
+          "outcome": "provider_error",
+          "n": 1
+        },
+        {
+          "outcome": "validation_error",
+          "n": 1
+        }
+      ],
+      "expected": "outage, rejection and success rows recorded",
+      "pass": true
+    },
+    {
+      "t": "2026-12-12T09:20:25.303Z",
+      "incident": "ALL",
+      "step": "audit hash chain verify",
+      "observed": {
+        "ok": true,
+        "checked": 23,
+        "brokenAt": null
+      },
+      "expected": "valid",
+      "pass": true
+    }
+  ]
+}

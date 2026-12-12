@@ -1,0 +1,35 @@
+ Volume fincore_web_node_modules Creating 
+ Volume fincore_web_node_modules Created 
+ Container fincore-web-tests-run-1f22d5026996 Creating 
+ Container fincore-web-tests-run-1f22d5026996 Created 
+
+added 145 packages in 10s
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+> @fincore/web@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @fincore/web@1.0.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.1.2 /repo/apps/web
+
+ ✓ src/components/__tests__/ui.test.tsx (8 tests) 51ms
+ ✓ src/components/__tests__/Assistant.test.tsx (4 tests) 249ms
+ ✓ src/components/__tests__/TransferForm.test.tsx (7 tests) 373ms
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  09:20:45
+   Duration  1.30s (environment 52%, tests 23%, setup 9%, transform 8%, import 8%, worker 1%)
+
+EXIT 0

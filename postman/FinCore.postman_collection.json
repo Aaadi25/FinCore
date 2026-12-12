@@ -1,0 +1,1903 @@
+{
+  "info": {
+    "name": "FinCore API (simulated)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run Auth > login then mfa/verify first (devOtp is auto-captured when DEV_EXPOSE_OTP=true). Then GET /v1/wallets and GET /v1/beneficiaries to capture ids. Idempotency-Key uses {{$guid}}: duplicate a request and pin the key to see replay behaviour."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "email",
+      "value": "alice@demo.fincore.test"
+    },
+    {
+      "key": "password",
+      "value": "FinCore-Demo-2026!"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "mfaToken",
+      "value": ""
+    },
+    {
+      "key": "otp",
+      "value": ""
+    },
+    {
+      "key": "challengeId",
+      "value": ""
+    },
+    {
+      "key": "reauthToken",
+      "value": ""
+    },
+    {
+      "key": "walletId",
+      "value": ""
+    },
+    {
+      "key": "beneficiaryId",
+      "value": ""
+    },
+    {
+      "key": "someId",
+      "value": ""
+    },
+    {
+      "key": "providerRefundId",
+      "value": ""
+    },
+    {
+      "key": "key",
+      "value": "ai.assistant"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /v1/auth/register — Register a customer (creates wallet)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bob@demo.fincore.test\",\n  \"password\": \"text\",\n  \"fullName\": \"text\",\n  \"currency\": \"USD\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/auth/login — Step 1: password. Returns mfaToken; OTP is sent via the sandbox notifier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Locks the account for 15 minutes after 5 failed attempts (ACCOUNT_LOCKED 423).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j=pm.response.json();",
+                  "pm.collectionVariables.set('mfaToken', j.data.mfaToken);",
+                  "if (j.data.devOtp) pm.collectionVariables.set('otp', j.data.devOtp);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/auth/mfa/verify — Step 2: OTP. Returns access + refresh tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/mfa/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "mfa",
+                "verify"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"code\": \"{{otp}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j=pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', j.data.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', j.data.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/auth/refresh — Rotate refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Reuse of a rotated token revokes the whole token family.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j=pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', j.data.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', j.data.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/auth/logout — Revoke one refresh token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/auth/logout-all — Revoke all sessions (bumps token_version)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/logout-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "logout-all"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/auth/reauth — Start step-up re-authentication",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/reauth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "reauth"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j=pm.response.json();",
+                  "pm.collectionVariables.set('challengeId', j.data.challengeId);",
+                  "if (j.data.devOtp) pm.collectionVariables.set('otp', j.data.devOtp);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/auth/reauth/verify — Finish step-up; returns short-lived reauthToken for X-Reauth-Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/reauth/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "reauth",
+                "verify"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otp}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('reauthToken', pm.response.json().data.reauthToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/me — Current user profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "me"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "GET /v1/customers — Search customers in tenant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "customers"
+              ]
+            },
+            "description": "Permission: `customer:read_any`."
+          }
+        },
+        {
+          "name": "GET /v1/customers/{id}/wallets — Wallets of a customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/customers/{{someId}}/wallets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "customers",
+                "{{someId}}",
+                "wallets"
+              ]
+            },
+            "description": "Permission: `customer:read_any`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallets",
+      "item": [
+        {
+          "name": "GET /v1/wallets — My wallets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const w=pm.response.json().data; if (w.length) pm.collectionVariables.set('walletId', w[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /v1/wallets/{id} — Wallet with balances",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets",
+                "{{someId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/wallets/{id}/freeze — Freeze or unfreeze a wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{someId}}/freeze",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets",
+                "{{someId}}",
+                "freeze"
+              ]
+            },
+            "description": "Permission: `ledger:inspect`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"frozen\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/wallets/{id}/transactions — Ledger entries for wallet (cursor paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{someId}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets",
+                "{{someId}}",
+                "transactions"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Statements",
+      "item": [
+        {
+          "name": "GET /v1/wallets/{id}/statement — Statement for a period (JSON or CSV)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallets/{{someId}}/statement",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallets",
+                "{{someId}}",
+                "statement"
+              ]
+            },
+            "description": "Max 366 days. CSV cells starting with = + - @ are prefixed with ' (formula-injection guard). Opening + credits - debits = closing is verified by the analytics service."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Beneficiaries",
+      "item": [
+        {
+          "name": "GET /v1/beneficiaries — List my beneficiaries",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/beneficiaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "beneficiaries"
+              ]
+            },
+            "description": "Permission: `self:banking`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b=pm.response.json().data; if (b.length) pm.collectionVariables.set('beneficiaryId', b[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /v1/beneficiaries — Add beneficiary by email (needs step-up)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Reauth-Token",
+                "value": "{{reauthToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/beneficiaries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "beneficiaries"
+              ]
+            },
+            "description": "Permission: `self:banking`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"bob@demo.fincore.test\",\n  \"currency\": \"USD\",\n  \"displayName\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /v1/beneficiaries/{id} — Remove beneficiary",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/beneficiaries/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "beneficiaries",
+                "{{someId}}"
+              ]
+            },
+            "description": "Permission: `self:banking`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transfers",
+      "item": [
+        {
+          "name": "POST /v1/transfers — Create transfer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": "Permission: `self:banking`. Fee = 0.25 + 0.50% (half-even, 2dp). Same Idempotency-Key + same body replays the stored response; different body returns IDEMPOTENCY_KEY_REUSED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sourceWalletId\": \"{{walletId}}\",\n  \"beneficiaryId\": \"{{beneficiaryId}}\",\n  \"amount\": \"25.00\",\n  \"memo\": \"Dinner\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/transfers — List transfers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/transfers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "transfers"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/transfers/{id}/confirm — Confirm a high-value transfer with OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/transfers/{{someId}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "transfers",
+                "{{someId}}",
+                "confirm"
+              ]
+            },
+            "description": "Permission: `self:banking`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{someId}}\",\n  \"code\": \"{{otp}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/transfers/{id} — Get transfer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/transfers/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "transfers",
+                "{{someId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/transfers/{id}/reverse — Reverse a completed transfer (new compensating journal)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "X-Reauth-Token",
+                "value": "{{reauthToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/transfers/{{someId}}/reverse",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "transfers",
+                "{{someId}}",
+                "reverse"
+              ]
+            },
+            "description": "Permission: `transfer:reverse`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"text\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "POST /v1/payment-intents — Create top-up payment intent with SimPay",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/payment-intents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "payment-intents"
+              ]
+            },
+            "description": "Permission: `self:banking`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"walletId\": \"{{walletId}}\",\n  \"amount\": \"100.00\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/payment-intents — My payment intents",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/payment-intents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "payment-intents"
+              ]
+            },
+            "description": "Permission: `self:banking`."
+          }
+        },
+        {
+          "name": "GET /v1/payment-intents/{id} — Get payment intent",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/payment-intents/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "payment-intents",
+                "{{someId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/payment-intents/{id}/simulate — Test mode: simulate checkout outcome; emits a signed webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/payment-intents/{{someId}}/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "payment-intents",
+                "{{someId}}",
+                "simulate"
+              ]
+            },
+            "description": "Permission: `self:banking`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"succeeded\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/refunds — Refund (partial or full) a succeeded payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "X-Reauth-Token",
+                "value": "{{reauthToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/refunds",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "refunds"
+              ]
+            },
+            "description": "Permission: `refund:create`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentIntentId\": \"{{someId}}\",\n  \"amount\": \"125.50\",\n  \"reason\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/sandbox/settlements — Test mode: produce a settlement batch (paid or failed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sandbox/settlements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sandbox",
+                "settlements"
+              ]
+            },
+            "description": "Permission: `settlement:import`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"outcome\": \"paid\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/sandbox/refunds/{providerRefundId} — Test mode: decide refund outcome (refund.failed compensates)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/sandbox/refunds/{{providerRefundId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "sandbox",
+                "refunds",
+                "{{providerRefundId}}"
+              ]
+            },
+            "description": "Permission: `refund:create`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Webhooks",
+      "item": [
+        {
+          "name": "POST /v1/webhooks/simpay — SimPay webhook receiver",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/webhooks/simpay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "webhooks",
+                "simpay"
+              ]
+            },
+            "description": "v1 = HMAC-SHA256(secret, `${t}.${rawBody}`); tolerance 300 s. Duplicate event ids return 200 with duplicate=true and are not processed twice.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"text\",\n  \"type\": \"payment.succeeded\",\n  \"data\": {}\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disputes",
+      "item": [
+        {
+          "name": "POST /v1/disputes — Open a dispute",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "disputes"
+              ]
+            },
+            "description": "Permission: `self:banking`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferId\": \"{{someId}}\",\n  \"paymentIntentId\": \"{{someId}}\",\n  \"reasonCode\": \"unauthorized\",\n  \"description\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/disputes — List disputes (own, or tenant for staff)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "disputes"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /v1/disputes/{id} — Get dispute",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/disputes/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "disputes",
+                "{{someId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "PATCH /v1/disputes/{id} — Transition dispute; resolving in customer favour by finance reverses the transfer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/disputes/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "disputes",
+                "{{someId}}"
+              ]
+            },
+            "description": "Permission: `dispute:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"investigating\",\n  \"note\": \"text\",\n  \"reverseTransfer\": false\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ops",
+      "item": [
+        {
+          "name": "GET /v1/ops/ledger/invariants — Ledger invariants (journals balance, cached balances match entries)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/ledger/invariants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "ledger",
+                "invariants"
+              ]
+            },
+            "description": "Permission: `ledger:inspect`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/risk/alerts — Risk alerts (decision support only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/risk/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "risk",
+                "alerts"
+              ]
+            },
+            "description": "Permission: `risk:read`."
+          }
+        },
+        {
+          "name": "POST /v1/ops/risk/alerts/{id}/review — Record human review of a risk alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/risk/alerts/{{someId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "risk",
+                "alerts",
+                "{{someId}}",
+                "review"
+              ]
+            },
+            "description": "Permission: `risk:review`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"acknowledged\",\n  \"note\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/ops/risk/report — Risk report via analytics service",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/risk/report",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "risk",
+                "report"
+              ]
+            },
+            "description": "Permission: `risk:read`."
+          }
+        },
+        {
+          "name": "POST /v1/ops/reconciliation/runs — Run reconciliation (ledger vs provider vs settlement)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/reconciliation/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "reconciliation",
+                "runs"
+              ]
+            },
+            "description": "Permission: `recon:run`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periodStart\": \"2026-01-01T00:00:00Z\",\n  \"periodEnd\": \"2026-01-01T00:00:00Z\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/ops/reconciliation/runs — List reconciliation runs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/reconciliation/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "reconciliation",
+                "runs"
+              ]
+            },
+            "description": "Permission: `recon:run`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/reconciliation/runs/{id} — Reconciliation run with breaks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/reconciliation/runs/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "reconciliation",
+                "runs",
+                "{{someId}}"
+              ]
+            },
+            "description": "Permission: `recon:run`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/settlements — Settlement batches",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/settlements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "settlements"
+              ]
+            },
+            "description": "Permission: `settlement:import`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/provider-events — Inbound provider events",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/provider-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "provider-events"
+              ]
+            },
+            "description": "Permission: `ledger:inspect`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/audit — Audit log (hash chained)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "audit"
+              ]
+            },
+            "description": "Permission: `audit:read`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/audit/verify — Verify audit hash chain",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/audit/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "audit",
+                "verify"
+              ]
+            },
+            "description": "Permission: `audit:read`."
+          }
+        },
+        {
+          "name": "GET /v1/ops/jobs/failed — Dead-lettered jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/jobs/failed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "jobs",
+                "failed"
+              ]
+            },
+            "description": "Permission: `jobs:recover`."
+          }
+        },
+        {
+          "name": "POST /v1/ops/jobs/failed/{id}/requeue — Requeue a dead-lettered job",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/jobs/failed/{{someId}}/requeue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "jobs",
+                "failed",
+                "{{someId}}",
+                "requeue"
+              ]
+            },
+            "description": "Permission: `jobs:recover`."
+          }
+        },
+        {
+          "name": "PATCH /v1/ops/users/{id}/role — Change a user's role (step-up)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Reauth-Token",
+                "value": "{{reauthToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/users/{{someId}}/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "users",
+                "{{someId}}",
+                "role"
+              ]
+            },
+            "description": "Permission: `admin:users`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"customer\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/ops/ai/flags — AI feature flags",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/ai/flags",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "ai",
+                "flags"
+              ]
+            },
+            "description": "Permission: `ai:metrics`."
+          }
+        },
+        {
+          "name": "PUT /v1/ops/ai/flags/{key} — Toggle an AI feature flag (kill switch)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/ai/flags/{{key}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "ai",
+                "flags",
+                "{{key}}"
+              ]
+            },
+            "description": "Permission: `admin:flags`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/ops/ai/metrics — AI usage, latency, cost, feedback",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ops/ai/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ops",
+                "ai",
+                "metrics"
+              ]
+            },
+            "description": "Permission: `ai:metrics`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI",
+      "item": [
+        {
+          "name": "GET /v1/ai/status — Which AI features are enabled",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "status"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /v1/ai/assistant/chat — Grounded assistant answer (Server-Sent Events)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/assistant/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "assistant",
+                "chat"
+              ]
+            },
+            "description": "Permission: `ai:assistant`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"What fee will I pay on a 200.00 transfer?\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/ai/feedback — Thumbs up/down with optional correction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "feedback"
+              ]
+            },
+            "description": "Permission: `ai:assistant`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"llmRequestId\": \"{{someId}}\",\n  \"rating\": \"up\",\n  \"correction\": \"text\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /v1/ai/agent/runs — Start dispute-triage agent run",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/agent/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "agent",
+                "runs"
+              ]
+            },
+            "description": "Permission: `ai:agent_run`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"disputeId\": \"{{someId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /v1/ai/agent/runs/{id} — Agent run with steps, evidence, proposal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/agent/runs/{{someId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "agent",
+                "runs",
+                "{{someId}}"
+              ]
+            },
+            "description": "Permission: `ai:agent_run`."
+          }
+        },
+        {
+          "name": "POST /v1/ai/agent/runs/{id}/decision — Approve or reject the proposed action (four-eyes, step-up)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Reauth-Token",
+                "value": "{{reauthToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/ai/agent/runs/{{someId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "ai",
+                "agent",
+                "runs",
+                "{{someId}}",
+                "decision"
+              ]
+            },
+            "description": "Permission: `ai:agent_approve`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalId\": \"{{someId}}\",\n  \"decision\": \"approved\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health/live — Liveness",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "live"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /health/ready — Readiness (DB, Redis)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "GET /metrics — Prometheus metrics (bearer METRICS_TOKEN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

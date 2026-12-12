@@ -1,0 +1,212 @@
+{
+  "tools": [
+    {
+      "name": "get_dispute_context",
+      "description": "Read a dispute, its transfer, recent transfers from the same wallet and any risk alert (tenant-scoped, PII-minimised).",
+      "kind": "read",
+      "inputSchema": {
+        "properties": {
+          "dispute_id": {
+            "pattern": "^[0-9a-f-]{36}$",
+            "title": "Dispute Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dispute_id"
+        ],
+        "title": "DisputeContextArgs",
+        "type": "object"
+      },
+      "outputSchema": {
+        "properties": {
+          "dispute": {
+            "additionalProperties": true,
+            "title": "Dispute",
+            "type": "object"
+          },
+          "transfer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transfer"
+          },
+          "recent_transfers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 50,
+            "title": "Recent Transfers",
+            "type": "array"
+          },
+          "risk_alert": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Alert"
+          }
+        },
+        "required": [
+          "dispute",
+          "transfer",
+          "recent_transfers",
+          "risk_alert"
+        ],
+        "title": "DisputeContextOut",
+        "type": "object"
+      },
+      "authorization": {
+        "roles": [
+          "support_agent",
+          "finance_admin"
+        ],
+        "requiresHumanApproval": false
+      },
+      "timeoutMs": 5000,
+      "errors": [
+        "INVALID_ARGUMENTS",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "TIMEOUT",
+        "UPSTREAM_ERROR",
+        "INVALID_OUTPUT"
+      ]
+    },
+    {
+      "name": "search_policies",
+      "description": "Search approved staff policies and runbooks visible to the caller's role.",
+      "kind": "read",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchPoliciesArgs",
+        "type": "object"
+      },
+      "outputSchema": {
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 5,
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "SearchPoliciesOut",
+        "type": "object"
+      },
+      "authorization": {
+        "roles": [
+          "support_agent",
+          "finance_admin",
+          "operations_analyst"
+        ],
+        "requiresHumanApproval": false
+      },
+      "timeoutMs": 3000,
+      "errors": [
+        "INVALID_ARGUMENTS",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "TIMEOUT",
+        "UPSTREAM_ERROR",
+        "INVALID_OUTPUT"
+      ]
+    },
+    {
+      "name": "propose_reversal",
+      "description": "Propose reversing the disputed transfer. Creates a pending approval; never moves money by itself.",
+      "kind": "write",
+      "inputSchema": {
+        "properties": {
+          "dispute_id": {
+            "pattern": "^[0-9a-f-]{36}$",
+            "title": "Dispute Id",
+            "type": "string"
+          },
+          "transfer_id": {
+            "pattern": "^[0-9a-f-]{36}$",
+            "title": "Transfer Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 5,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dispute_id",
+          "transfer_id",
+          "reason"
+        ],
+        "title": "ProposeReversalArgs",
+        "type": "object"
+      },
+      "outputSchema": {
+        "properties": {
+          "approval_required": {
+            "const": true,
+            "default": true,
+            "title": "Approval Required",
+            "type": "boolean"
+          },
+          "proposal": {
+            "additionalProperties": true,
+            "title": "Proposal",
+            "type": "object"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "title": "ProposeReversalOut",
+        "type": "object"
+      },
+      "authorization": {
+        "roles": [
+          "support_agent",
+          "finance_admin"
+        ],
+        "requiresHumanApproval": true
+      },
+      "timeoutMs": 2000,
+      "errors": [
+        "INVALID_ARGUMENTS",
+        "FORBIDDEN",
+        "NOT_FOUND",
+        "TIMEOUT",
+        "UPSTREAM_ERROR",
+        "INVALID_OUTPUT"
+      ]
+    }
+  ]
+}

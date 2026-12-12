@@ -1,0 +1,33 @@
+# docker compose ps (2026-12-12T09:06:11Z)
+SERVICE     STATE     <no value>   PORTS
+analytics   running   healthy      8000/tcp
+api         running   healthy      127.0.0.1:4000->4000/tcp
+postgres    running   healthy      5432/tcp
+redis       running   healthy      6379/tcp
+web         running   healthy      127.0.0.1:3000->3000/tcp
+worker      running                4000/tcp
+
+# smoke test against running stack
+wallet b34277ae-8e77-4517-8f95-43d13cfd0518 balance {'id': 'b34277ae-8e77-4517-8f95-43d13cfd0518', 'customerId': 'b5cfd5aa-b5b8-491a-a6e2-71646bbd1f5e', 'currency': 'USD', 'nickname': 'Main wallet', 'status': 'active', 'ledgerBalance': '2487.35', 'heldAmount': '0.00', 'availableBalance': '2487.35', 'simulated': True, 'createdAt': '2026-12-12T09:05:19.701Z'}
+{"data":{"transfer":{"id":"6cf8e2bd-b18d-4362-91d0-a5170d56c9f2","sourceWalletId":"b34277ae-8e77-4517-8f95-43d13cfd0518","destinationWalletId":"7c383bbe-3d30-4f47-87e6-03a2cb9967b1","beneficiaryId":"3e1b8f8f-0eed-4ae7-b772-8aab4c34ba89","amount":"12.34","fee":"0.31","currency":"USD","memo":null,"status":"completed","failureCode":null,"journalId":"7805ab26-fbb8-42d1-83e4-8947ff87f434","reversalJour
+Idempotent-Replayed: true
+--- AI chat (real analytics retrieval)
+event: sources
+data: {"sources":[{"id":"S1","kind":"system_record","title":"Recent transfers","ref":"transfers"},{"id":"S2","kind":"help_article","title":"Transfer fees","ref":"help/transfer-fees"},{"id":"S3","kind":"help_article","title":"Raising a dispute","ref":"help/disputes"}],"retrievalDegraded":false}
+--
+event: done
+data: {"llmRequestId":"5e882041-0793-40cd-8151-a358505a9bc9","answer":"System record: your recent transfers sent: 12.34 USD to Bob Demo on 2026-12-12 (completed); 12.34 USD to Bob Demo on 2026-12-12 (completed). Transfer fees Every wallet-to-wallet transfer has a fee of 0.25 plus 0.5 percent of the 
+--- statement csv
+# FinCore SIMULATED statement wallet=b34277ae-8e77-4517-8f95-43d13cfd0518 period=2026-01-01T00:00:00.000Z..2026-12-31T00:00:00.000Z
+# opening=0.00 closing=2474.70
+posted_at,kind,description,direction,amount,running_balance,reference_type,reference_id
+
+# container hardening
+api: readonly=true cap_drop=[ALL] user=node no-new-privileges=[no-new-privileges:true]
+worker: readonly=true cap_drop=[ALL] user=node no-new-privileges=[no-new-privileges:true]
+analytics: readonly=true cap_drop=[ALL] user=10001 no-new-privileges=[no-new-privileges:true]
+web: readonly=true cap_drop=[ALL] user=node no-new-privileges=[no-new-privileges:true]
+postgres: readonly=false cap_drop=[] user= no-new-privileges=[]
+redis: readonly=false cap_drop=[] user= no-new-privileges=[]
+networks:
+backend internal=true

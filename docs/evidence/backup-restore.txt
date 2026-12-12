@@ -1,0 +1,34 @@
+# Encrypted backup + restore drill evidence (2026-12-12T09:15:03Z)
+
+## backup (pg_dump -Fc | openssl aes-256-cbc pbkdf2, key = docker secret backup_key)
+backup-1  | {"event":"backup_completed","file":"/backups/fincore-20261212T091223Z.dump.enc","bytes":896}
+
+## one-off backup (used by deploy/deploy.sh)
+{"event":"backup_completed","file":"/backups/fincore-20261212T091504Z.dump.enc","bytes":122672}
+
+  total 132
+  -rw-r--r-- 1 root root    896 Dec 12 09:12 fincore-20261212T091223Z.dump.enc
+  -rw-r--r-- 1 root root    109 Dec 12 09:12 fincore-20261212T091223Z.dump.enc.sha256
+  -rw-r--r-- 1 root root 122672 Dec 12 09:15 fincore-20261212T091504Z.dump.enc
+  -rw-r--r-- 1 root root    109 Dec 12 09:15 fincore-20261212T091504Z.dump.enc.sha256
+
+## the file is ciphertext (first bytes)
+0000000   S   a   l   t   e   d   _   _ 265 205 024   F   |   k 321   C
+
+## restore drill into scratch DB fincore_restore_drill
+ Container fincoreprod-postgres-1 Running 
+ Container fincoreprod-postgres-1 Waiting 
+ Container fincoreprod-postgres-1 Healthy 
+ Container fincoreprod-backup-run-28c7a4a4c283 Creating 
+ Container fincoreprod-backup-run-28c7a4a4c283 Created 
+Restoring /backups/fincore-20261212T091504Z.dump.enc
+/backups/fincore-20261212T091504Z.dump.enc: OK
+NOTICE:  database "fincore_restore_drill" does not exist, skipping
+DROP DATABASE
+CREATE DATABASE
+--- verification ---
+journals=2
+entries=4
+debits_equal_credits=true
+wallet_drift=0
+Restore drill completed at 2026-12-12T09:15:05Z

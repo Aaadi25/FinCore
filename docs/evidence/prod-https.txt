@@ -1,0 +1,58 @@
+# Production-like overlay evidence (2026-12-12T09:14:47Z)
+# command: docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file deploy/env/production.env up -d
+
+## services and published ports (only caddy publishes 80/443)
+SERVICE     STATE     HEALTH       PORTS
+analytics   running   healthy      8000/tcp
+api         running   healthy      4000/tcp
+backup      running                5432/tcp
+caddy       running                0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp, 443/udp, 2019/tcp
+postgres    running   healthy      5432/tcp
+redis       running   healthy      6379/tcp
+web         running   healthy      3000/tcp
+worker      running                4000/tcp
+
+## HTTP -> HTTPS redirect
+308 -> https://fincore.localhost/
+
+## TLS certificate (Caddy internal CA for *.localhost; Let's Encrypt for a real FINCORE_DOMAIN)
+subject=
+issuer=CN = Caddy Local Authority - ECC Intermediate
+notBefore=Dec 12 09:14:28 2026 GMT
+notAfter=Dec 12 21:14:28 2026 GMT
+
+## HTTPS health + security headers
+HTTP/2 200 
+content-security-policy: default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests
+strict-transport-security: max-age=31536000; includeSubDomains
+x-content-type-options: nosniff
+{"status":"ready","checks":{"database":"ok"}}
+{"status":"ready","checks":{"database":"ok"}}
+
+## blocked paths through the proxy
+/metrics -> 404
+/internal/disputes/x/context -> 404
+
+## web over HTTPS
+/login -> 200
+
+## database, redis and api publish no host ports (docker port output)
+(none)
+(the evidence host also runs a separate native Postgres on 5432 for the test suites, so a plain TCP probe is not meaningful here)
+
+## restricted DB roles
+fincore|t|t
+fincore_analytics|f|f
+fincore_readonly|f|f
+
+## secrets are files, not env
+WEBHOOK_SECRET_SIMPAY=
+INTERNAL_SERVICE_TOKEN_FILE=/run/secrets/internal_service_token
+INTERNAL_SERVICE_TOKEN=
+JWT_REFRESH_SECRET_FILE=/run/secrets/jwt_refresh_secret
+DATABASE_URL=postgres://fincore:${DB_PASSWORD}@postgres:5432/fincore
+WEBHOOK_SECRET_SIMPAY_FILE=/run/secrets/webhook_secret_simpay
+JWT_ACCESS_SECRET_FILE=/run/secrets/jwt_access_secret
+DB_PASSWORD_FILE=/run/secrets/db_password
+JWT_REFRESH_SECRET=
+JWT_ACCESS_SECRET=

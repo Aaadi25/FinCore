@@ -1,0 +1,1713 @@
+openapi: 3.1.0
+info:
+  title: FinCore API
+  version: 1.0.0
+  description: 'Simulated digital-wallet and payments platform. All money is synthetic. Amounts are decimal strings with 2 places; never floats. Success envelope: {data, meta?, requestId}. Error envelope:
+    {error:{code,message,details?}, requestId}.'
+servers:
+- url: http://localhost:4000
+security:
+- bearerAuth: []
+tags:
+- name: Auth
+- name: Customers
+- name: Wallets
+- name: Statements
+- name: Beneficiaries
+- name: Transfers
+- name: Payments
+- name: Webhooks
+- name: Disputes
+- name: Ops
+- name: AI
+- name: Health
+paths:
+  /v1/auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Register a customer (creates wallet)
+      operationId: post_v1_auth_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: &id001
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 12
+                fullName:
+                  type: string
+                currency: &id005
+                  type: string
+                  enum:
+                  - USD
+                  - EUR
+                  - INR
+              required:
+              - email
+              - password
+              - fullName
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/auth/login:
+    post:
+      tags:
+      - Auth
+      summary: 'Step 1: password. Returns mfaToken; OTP is sent via the sandbox notifier'
+      operationId: post_v1_auth_login
+      description: Locks the account for 15 minutes after 5 failed attempts (ACCOUNT_LOCKED 423).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: *id001
+                password:
+                  type: string
+              required:
+              - email
+              - password
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/auth/mfa/verify:
+    post:
+      tags:
+      - Auth
+      summary: 'Step 2: OTP. Returns access + refresh tokens'
+      operationId: post_v1_auth_mfa_verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mfaToken:
+                  type: string
+                code: &id002
+                  type: string
+                  pattern: ^\d{6}$
+              required:
+              - mfaToken
+              - code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Rotate refresh token
+      operationId: post_v1_auth_refresh
+      description: Reuse of a rotated token revokes the whole token family.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+              - refreshToken
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Revoke one refresh token
+      operationId: post_v1_auth_logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+              - refreshToken
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/auth/logout-all:
+    post:
+      tags:
+      - Auth
+      summary: Revoke all sessions (bumps token_version)
+      operationId: post_v1_auth_logout_all
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/auth/reauth:
+    post:
+      tags:
+      - Auth
+      summary: Start step-up re-authentication
+      operationId: post_v1_auth_reauth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+              required:
+              - password
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/auth/reauth/verify:
+    post:
+      tags:
+      - Auth
+      summary: Finish step-up; returns short-lived reauthToken for X-Reauth-Token
+      operationId: post_v1_auth_reauth_verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                challengeId: &id006
+                  type: string
+                  format: uuid
+                code: *id002
+              required:
+              - challengeId
+              - code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/me:
+    get:
+      tags:
+      - Auth
+      summary: Current user profile
+      operationId: get_v1_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/customers:
+    get:
+      tags:
+      - Customers
+      summary: Search customers in tenant
+      operationId: get_v1_customers
+      description: 'Permission: `customer:read_any`.'
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 80
+      - &id004
+        $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/customers/{id}/wallets:
+    get:
+      tags:
+      - Customers
+      summary: Wallets of a customer
+      operationId: get_v1_customers_id_wallets
+      description: 'Permission: `customer:read_any`.'
+      parameters:
+      - &id003
+        $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/wallets:
+    get:
+      tags:
+      - Wallets
+      summary: My wallets
+      operationId: get_v1_wallets
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/wallets/{id}:
+    get:
+      tags:
+      - Wallets
+      summary: Wallet with balances
+      operationId: get_v1_wallets_id
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/wallets/{id}/freeze:
+    post:
+      tags:
+      - Wallets
+      summary: Freeze or unfreeze a wallet
+      operationId: post_v1_wallets_id_freeze
+      description: 'Permission: `ledger:inspect`.'
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                frozen:
+                  type: boolean
+              required:
+              - frozen
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/wallets/{id}/transactions:
+    get:
+      tags:
+      - Wallets
+      summary: Ledger entries for wallet (cursor paginated)
+      operationId: get_v1_wallets_id_transactions
+      parameters:
+      - *id003
+      - *id004
+      - &id007
+        $ref: '#/components/parameters/Cursor'
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - topup
+          - transfer
+          - fee
+          - refund
+          - reversal
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/wallets/{id}/statement:
+    get:
+      tags:
+      - Statements
+      summary: Statement for a period (JSON or CSV)
+      operationId: get_v1_wallets_id_statement
+      description: Max 366 days. CSV cells starting with = + - @ are prefixed with ' (formula-injection guard). Opening + credits - debits = closing is verified by the analytics service.
+      parameters:
+      - *id003
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - json
+          - csv
+          default: json
+      responses:
+        '200':
+          description: Statement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+            text/csv:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/beneficiaries:
+    get:
+      tags:
+      - Beneficiaries
+      summary: List my beneficiaries
+      operationId: get_v1_beneficiaries
+      description: 'Permission: `self:banking`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - Beneficiaries
+      summary: Add beneficiary by email (needs step-up)
+      operationId: post_v1_beneficiaries
+      description: 'Permission: `self:banking`.'
+      parameters:
+      - &id009
+        $ref: '#/components/parameters/ReauthToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recipientEmail: *id001
+                currency: *id005
+                displayName:
+                  type: string
+              required:
+              - recipientEmail
+              - currency
+              - displayName
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/beneficiaries/{id}:
+    delete:
+      tags:
+      - Beneficiaries
+      summary: Remove beneficiary
+      operationId: delete_v1_beneficiaries_id
+      description: 'Permission: `self:banking`.'
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/transfers:
+    post:
+      tags:
+      - Transfers
+      summary: Create transfer
+      operationId: post_v1_transfers
+      description: 'Permission: `self:banking`. Fee = 0.25 + 0.50% (half-even, 2dp). Same Idempotency-Key + same body replays the stored response; different body returns IDEMPOTENCY_KEY_REUSED.'
+      parameters:
+      - &id008
+        $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sourceWalletId: *id006
+                beneficiaryId: *id006
+                destinationWalletId: *id006
+                amount: &id010
+                  $ref: '#/components/schemas/Money'
+                memo:
+                  type: string
+                  maxLength: 140
+              required:
+              - sourceWalletId
+              - amount
+              description: Exactly one of beneficiaryId or destinationWalletId.
+      responses:
+        '201':
+          description: Completed transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferEnvelope'
+        '202':
+          description: 'pending_confirmation: amount >= 1000.00, OTP challenge issued'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferEnvelope'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      tags:
+      - Transfers
+      summary: List transfers
+      operationId: get_v1_transfers
+      parameters:
+      - *id004
+      - *id007
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/TransferStatus'
+      - name: walletId
+        in: query
+        required: false
+        schema: *id006
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/transfers/{id}/confirm:
+    post:
+      tags:
+      - Transfers
+      summary: Confirm a high-value transfer with OTP
+      operationId: post_v1_transfers_id_confirm
+      description: 'Permission: `self:banking`.'
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                challengeId: *id006
+                code: *id002
+              required:
+              - challengeId
+              - code
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/transfers/{id}:
+    get:
+      tags:
+      - Transfers
+      summary: Get transfer
+      operationId: get_v1_transfers_id
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/transfers/{id}/reverse:
+    post:
+      tags:
+      - Transfers
+      summary: Reverse a completed transfer (new compensating journal)
+      operationId: post_v1_transfers_id_reverse
+      description: 'Permission: `transfer:reverse`.'
+      parameters:
+      - *id003
+      - *id008
+      - *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+              required:
+              - reason
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/payment-intents:
+    post:
+      tags:
+      - Payments
+      summary: Create top-up payment intent with SimPay
+      operationId: post_v1_payment_intents
+      description: 'Permission: `self:banking`.'
+      parameters:
+      - *id008
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                walletId: *id006
+                amount: *id010
+              required:
+              - walletId
+              - amount
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      tags:
+      - Payments
+      summary: My payment intents
+      operationId: get_v1_payment_intents
+      description: 'Permission: `self:banking`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/payment-intents/{id}:
+    get:
+      tags:
+      - Payments
+      summary: Get payment intent
+      operationId: get_v1_payment_intents_id
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/payment-intents/{id}/simulate:
+    post:
+      tags:
+      - Payments
+      summary: 'Test mode: simulate checkout outcome; emits a signed webhook'
+      operationId: post_v1_payment_intents_id_simulate
+      description: 'Permission: `self:banking`.'
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                  - succeeded
+                  - failed
+              required:
+              - outcome
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/refunds:
+    post:
+      tags:
+      - Payments
+      summary: Refund (partial or full) a succeeded payment
+      operationId: post_v1_refunds
+      description: 'Permission: `refund:create`.'
+      parameters:
+      - *id008
+      - *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentIntentId: *id006
+                amount: *id010
+                reason:
+                  type: string
+              required:
+              - paymentIntentId
+              - amount
+              - reason
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/sandbox/settlements:
+    post:
+      tags:
+      - Payments
+      summary: 'Test mode: produce a settlement batch (paid or failed)'
+      operationId: post_v1_sandbox_settlements
+      description: 'Permission: `settlement:import`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome:
+                  type: string
+                  enum:
+                  - paid
+                  - failed
+              required:
+              - outcome
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/sandbox/refunds/{providerRefundId}:
+    post:
+      tags:
+      - Payments
+      summary: 'Test mode: decide refund outcome (refund.failed compensates)'
+      operationId: post_v1_sandbox_refunds_providerRefundId
+      description: 'Permission: `refund:create`.'
+      parameters:
+      - name: providerRefundId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/webhooks/simpay:
+    post:
+      tags:
+      - Webhooks
+      summary: SimPay webhook receiver
+      operationId: post_v1_webhooks_simpay
+      description: v1 = HMAC-SHA256(secret, `${t}.${rawBody}`); tolerance 300 s. Duplicate event ids return 200 with duplicate=true and are not processed twice.
+      parameters:
+      - name: SimPay-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+          example: t=1765500000,v1=hexhmac
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                type:
+                  type: string
+                  enum:
+                  - payment.succeeded
+                  - payment.failed
+                  - refund.succeeded
+                  - refund.failed
+                  - settlement.paid
+                  - settlement.failed
+                data:
+                  type: object
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /v1/disputes:
+    post:
+      tags:
+      - Disputes
+      summary: Open a dispute
+      operationId: post_v1_disputes
+      description: 'Permission: `self:banking`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transferId: *id006
+                paymentIntentId: *id006
+                reasonCode:
+                  type: string
+                  enum:
+                  - unauthorized
+                  - not_received
+                  - duplicate
+                  - incorrect_amount
+                  - other
+                description:
+                  type: string
+                  minLength: 10
+              required:
+              - reasonCode
+              - description
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      tags:
+      - Disputes
+      summary: List disputes (own, or tenant for staff)
+      operationId: get_v1_disputes
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/DisputeStatus'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/disputes/{id}:
+    get:
+      tags:
+      - Disputes
+      summary: Get dispute
+      operationId: get_v1_disputes_id
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      tags:
+      - Disputes
+      summary: Transition dispute; resolving in customer favour by finance reverses the transfer
+      operationId: patch_v1_disputes_id
+      description: 'Permission: `dispute:manage`.'
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - investigating
+                  - escalated
+                  - resolved_customer_favor
+                  - resolved_rejected
+                note:
+                  type: string
+                  maxLength: 500
+                reverseTransfer:
+                  type: boolean
+                  default: false
+                  description: true requires X-Reauth-Token
+              required:
+              - status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/ledger/invariants:
+    get:
+      tags:
+      - Ops
+      summary: Ledger invariants (journals balance, cached balances match entries)
+      operationId: get_v1_ops_ledger_invariants
+      description: 'Permission: `ledger:inspect`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/risk/alerts:
+    get:
+      tags:
+      - Ops
+      summary: Risk alerts (decision support only)
+      operationId: get_v1_ops_risk_alerts
+      description: 'Permission: `risk:read`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/risk/alerts/{id}/review:
+    post:
+      tags:
+      - Ops
+      summary: Record human review of a risk alert
+      operationId: post_v1_ops_risk_alerts_id_review
+      description: 'Permission: `risk:review`.'
+      parameters:
+      - *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - acknowledged
+                  - dismissed
+                  - escalated
+                note:
+                  type: string
+                  minLength: 3
+              required:
+              - status
+              - note
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/risk/report:
+    get:
+      tags:
+      - Ops
+      summary: Risk report via analytics service
+      operationId: get_v1_ops_risk_report
+      description: 'Permission: `risk:read`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/reconciliation/runs:
+    post:
+      tags:
+      - Ops
+      summary: Run reconciliation (ledger vs provider vs settlement)
+      operationId: post_v1_ops_reconciliation_runs
+      description: 'Permission: `recon:run`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                periodStart:
+                  type: string
+                  format: date-time
+                periodEnd:
+                  type: string
+                  format: date-time
+              required:
+              - periodStart
+              - periodEnd
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      tags:
+      - Ops
+      summary: List reconciliation runs
+      operationId: get_v1_ops_reconciliation_runs
+      description: 'Permission: `recon:run`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/reconciliation/runs/{id}:
+    get:
+      tags:
+      - Ops
+      summary: Reconciliation run with breaks
+      operationId: get_v1_ops_reconciliation_runs_id
+      description: 'Permission: `recon:run`.'
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/settlements:
+    get:
+      tags:
+      - Ops
+      summary: Settlement batches
+      operationId: get_v1_ops_settlements
+      description: 'Permission: `settlement:import`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/provider-events:
+    get:
+      tags:
+      - Ops
+      summary: Inbound provider events
+      operationId: get_v1_ops_provider_events
+      description: 'Permission: `ledger:inspect`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/audit:
+    get:
+      tags:
+      - Ops
+      summary: Audit log (hash chained)
+      operationId: get_v1_ops_audit
+      description: 'Permission: `audit:read`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/audit/verify:
+    get:
+      tags:
+      - Ops
+      summary: Verify audit hash chain
+      operationId: get_v1_ops_audit_verify
+      description: 'Permission: `audit:read`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/jobs/failed:
+    get:
+      tags:
+      - Ops
+      summary: Dead-lettered jobs
+      operationId: get_v1_ops_jobs_failed
+      description: 'Permission: `jobs:recover`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/jobs/failed/{id}/requeue:
+    post:
+      tags:
+      - Ops
+      summary: Requeue a dead-lettered job
+      operationId: post_v1_ops_jobs_failed_id_requeue
+      description: 'Permission: `jobs:recover`.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/users/{id}/role:
+    patch:
+      tags:
+      - Ops
+      summary: Change a user's role (step-up)
+      operationId: patch_v1_ops_users_id_role
+      description: 'Permission: `admin:users`.'
+      parameters:
+      - *id003
+      - *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - customer
+                  - support_agent
+                  - operations_analyst
+                  - finance_admin
+                  - platform_admin
+              required:
+              - role
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/ai/flags:
+    get:
+      tags:
+      - Ops
+      summary: AI feature flags
+      operationId: get_v1_ops_ai_flags
+      description: 'Permission: `ai:metrics`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/ai/flags/{key}:
+    put:
+      tags:
+      - Ops
+      summary: Toggle an AI feature flag (kill switch)
+      operationId: put_v1_ops_ai_flags_key
+      description: 'Permission: `admin:flags`.'
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - ai.assistant
+          - ai.agent
+          - ai.retrieval
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required:
+              - enabled
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ops/ai/metrics:
+    get:
+      tags:
+      - Ops
+      summary: AI usage, latency, cost, feedback
+      operationId: get_v1_ops_ai_metrics
+      description: 'Permission: `ai:metrics`.'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/status:
+    get:
+      tags:
+      - AI
+      summary: Which AI features are enabled
+      operationId: get_v1_ai_status
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/assistant/chat:
+    post:
+      tags:
+      - AI
+      summary: Grounded assistant answer (Server-Sent Events)
+      operationId: post_v1_ai_assistant_chat
+      description: 'Permission: `ai:assistant`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+                  maxLength: 1000
+                history:
+                  type: array
+                  maxItems: 12
+                  items:
+                    type: object
+                    properties:
+                      role:
+                        type: string
+                        enum:
+                        - user
+                        - assistant
+                      content:
+                        type: string
+                        maxLength: 2000
+              required:
+              - message
+      responses:
+        '200':
+          description: 'SSE stream: events `meta`, `status`, `sources`, `delta`, `done` (validated JSON with citations), `error`'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/feedback:
+    post:
+      tags:
+      - AI
+      summary: Thumbs up/down with optional correction
+      operationId: post_v1_ai_feedback
+      description: 'Permission: `ai:assistant`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                llmRequestId: *id006
+                rating:
+                  type: string
+                  enum:
+                  - up
+                  - down
+                correction:
+                  type: string
+                  maxLength: 1000
+              required:
+              - llmRequestId
+              - rating
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/agent/runs:
+    post:
+      tags:
+      - AI
+      summary: Start dispute-triage agent run
+      operationId: post_v1_ai_agent_runs
+      description: 'Permission: `ai:agent_run`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                disputeId: *id006
+              required:
+              - disputeId
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/agent/runs/{id}:
+    get:
+      tags:
+      - AI
+      summary: Agent run with steps, evidence, proposal
+      operationId: get_v1_ai_agent_runs_id
+      description: 'Permission: `ai:agent_run`.'
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ai/agent/runs/{id}/decision:
+    post:
+      tags:
+      - AI
+      summary: Approve or reject the proposed action (four-eyes, step-up)
+      operationId: post_v1_ai_agent_runs_id_decision
+      description: 'Permission: `ai:agent_approve`.'
+      parameters:
+      - *id003
+      - *id009
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approvalId: *id006
+                decision:
+                  type: string
+                  enum:
+                  - approved
+                  - rejected
+              required:
+              - approvalId
+              - decision
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Envelope'
+        default:
+          $ref: '#/components/responses/Error'
+  /health/live:
+    get:
+      tags:
+      - Health
+      summary: Liveness
+      operationId: get_health_live
+      responses:
+        '200':
+          description: ok
+      security: []
+  /health/ready:
+    get:
+      tags:
+      - Health
+      summary: Readiness (DB, Redis)
+      operationId: get_health_ready
+      responses:
+        '200':
+          description: ready
+        '503':
+          description: not ready
+      security: []
+  /metrics:
+    get:
+      tags:
+      - Health
+      summary: Prometheus metrics (bearer METRICS_TOKEN)
+      operationId: get_metrics
+      responses:
+        '200':
+          description: text/plain metrics
+      security: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 100
+      description: Client-generated (UUID v4 recommended). Stored 24h per user.
+    ReauthToken:
+      name: X-Reauth-Token
+      in: header
+      required: true
+      schema:
+        type: string
+      description: From POST /v1/auth/reauth/verify; valid 5 minutes.
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: *id006
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+      description: Opaque; take meta.nextCursor from previous page.
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Money:
+      type: string
+      pattern: ^(0|[1-9]\d{0,11})(\.\d{1,2})?$
+      example: '125.50'
+    Envelope:
+      type: object
+      properties:
+        data: {}
+        meta:
+          type: object
+        requestId:
+          type: string
+      required:
+      - data
+      - requestId
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum:
+              - VALIDATION_FAILED
+              - UNAUTHENTICATED
+              - TOKEN_EXPIRED
+              - INVALID_CREDENTIALS
+              - MFA_REQUIRED
+              - MFA_INVALID
+              - ACCOUNT_LOCKED
+              - REAUTH_REQUIRED
+              - FORBIDDEN
+              - NOT_FOUND
+              - CONFLICT
+              - IDEMPOTENCY_KEY_REQUIRED
+              - IDEMPOTENCY_KEY_REUSED
+              - IDEMPOTENCY_IN_PROGRESS
+              - INSUFFICIENT_FUNDS
+              - CURRENCY_MISMATCH
+              - WALLET_NOT_ACTIVE
+              - LIMIT_EXCEEDED
+              - INVALID_STATE_TRANSITION
+              - REFUND_EXCEEDS_PAYMENT
+              - WEBHOOK_SIGNATURE_INVALID
+              - RATE_LIMITED
+              - AI_DISABLED
+              - AI_UNAVAILABLE
+              - AI_BUDGET_EXCEEDED
+              - DEPENDENCY_UNAVAILABLE
+              - INTERNAL_ERROR
+            message:
+              type: string
+            details: {}
+          required:
+          - code
+          - message
+        requestId:
+          type: string
+      required:
+      - error
+    TransferStatus:
+      type: string
+      enum:
+      - pending_confirmation
+      - processing
+      - completed
+      - failed
+      - reversed
+      - cancelled
+    DisputeStatus:
+      type: string
+      enum:
+      - open
+      - investigating
+      - resolved_customer_favor
+      - resolved_rejected
+      - escalated
+    Transfer:
+      type: object
+      properties:
+        id: *id006
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        sourceWalletId: *id006
+        destinationWalletId: *id006
+        amount: *id010
+        fee: *id010
+        currency: *id005
+        memo:
+          type: string
+        journalId: *id006
+        challengeId: *id006
+        createdAt:
+          type: string
+          format: date-time
+    TransferEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Transfer'
+        requestId:
+          type: string
