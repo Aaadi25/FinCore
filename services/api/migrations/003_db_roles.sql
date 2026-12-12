@@ -1,5 +1,6 @@
 -- 003_db_roles.sql
--- Least-privilege database roles. Passwords are set out-of-band by deploy/db/init-roles.sh (never in git).
+-- Least-privilege database roles (NOLOGIN). To use them for service logins, ALTER ROLE ... LOGIN PASSWORD
+-- out-of-band from a secret (never in git); see docs/SECURITY.md "Known gaps".
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'fincore_analytics') THEN

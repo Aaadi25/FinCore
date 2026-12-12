@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 from pydantic import Field
@@ -7,7 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """All configuration from environment; secrets injected at runtime, never baked into images."""
 
-    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+    # Docker secrets: files in /run/secrets named like the alias (e.g. INTERNAL_SERVICE_TOKEN) are read automatically
+    model_config = SettingsConfigDict(env_file=None, extra="ignore", secrets_dir="/run/secrets" if os.path.isdir("/run/secrets") else None)
 
     env: str = Field("development", alias="NODE_ENV")
     database_url: str = Field("postgresql://fincore:fincore@localhost:5432/fincore", alias="ANALYTICS_DATABASE_URL")
@@ -29,4 +31,20 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # type: ignore[call-arg]
+    # empty env vars (e.g. compose interpolation of unset values) must not shadow Docker secrets
+    for k in [k for k, v in os.environ.items() if v == ""]:
+        del os.environ[k]
+    s = Settings()  # type: ignore[call-arg]
+    pw = os.environ.get("DB_PASSWORD") or _read_secret("db_password")
+    if "${DB_PASSWORD}" in s.database_url and pw:
+        from urllib.parse import quote
+        s.database_url = s.database_url.replace("${DB_PASSWORD}", quote(pw))
+    return s
+
+
+def _read_secret(name: str) -> str | None:
+    try:
+        with open(f"/run/secrets/{name}") as f:
+            return f.read().strip()
+    except OSError:
+        return None

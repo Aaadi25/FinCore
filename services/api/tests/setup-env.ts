@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 // Deterministic test configuration (no real secrets; these are test-only placeholder values)
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL ??= 'postgres://fincore:fincore@localhost:5432/fincore_test';
@@ -14,5 +16,5 @@ process.env.TRANSFER_CONFIRM_THRESHOLD = '1000.00';
 process.env.TRANSFER_DAILY_LIMIT = '10000.00';
 process.env.TRANSFER_FEE_FIXED = '0.25';
 process.env.TRANSFER_FEE_BPS = '50';
-process.env.PROMPTS_DIR ??= new URL('../../../prompts', import.meta.url).pathname;
-process.env.OPENAPI_PATH ??= new URL('../../../docs/openapi.yaml', import.meta.url).pathname;
+process.env.PROMPTS_DIR ??= fileURLToPath(new URL('../../../prompts', import.meta.url));
+process.env.OPENAPI_PATH ??= fileURLToPath(new URL('../../../docs/openapi.yaml', import.meta.url));

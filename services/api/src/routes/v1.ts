@@ -27,7 +27,7 @@ const email = z.email().max(254).transform((e) => e.toLowerCase());
 export const v1 = Router();
 
 // ------------------------------------------------------------------ auth
-const authLimiter = rateLimit({ windowMs: 60_000, limit: config.NODE_ENV === 'test' ? 1000 : 10, standardHeaders: true, legacyHeaders: false,
+const authLimiter = rateLimit({ windowMs: 60_000, limit: config.NODE_ENV === 'test' ? 1000 : config.AUTH_RATE_LIMIT_PER_MIN, standardHeaders: true, legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Too many attempts' }, requestId: res.locals.requestId }) });
 
 v1.post('/auth/register', authLimiter, asyncH(async (req, res) => {

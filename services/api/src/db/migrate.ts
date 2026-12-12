@@ -4,6 +4,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
+/** DATABASE_URL with the ${DB_PASSWORD} placeholder filled from DB_PASSWORD or DB_PASSWORD_FILE (Docker secret). */
+export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = env.DATABASE_URL ?? '';
+  if (!url.includes('${DB_PASSWORD}')) return url;
+  const pw = env.DB_PASSWORD ?? (env.DB_PASSWORD_FILE ? readFileSync(env.DB_PASSWORD_FILE, 'utf8').trim() : '');
+  return url.replace('${DB_PASSWORD}', encodeURIComponent(pw));
+}
+
 /**
  * Minimal forward-only migration runner. Each file runs in its own transaction and is recorded
  * with a checksum; editing an applied migration is detected and refused (migration discipline).
@@ -11,7 +19,7 @@ import pg from 'pg';
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = process.env.MIGRATIONS_DIR ?? join(here, '..', '..', 'migrations');
 
-export async function migrate(databaseUrl = process.env.DATABASE_URL!): Promise<string[]> {
+export async function migrate(databaseUrl = resolveDatabaseUrl()): Promise<string[]> {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
   const applied: string[] = [];
@@ -37,7 +45,7 @@ export async function migrate(databaseUrl = process.env.DATABASE_URL!): Promise<
         applied.push(file);
       } catch (e) {
         await client.query('ROLLBACK');
-        throw new Error(`Migration ${file} failed: ${(e as Error).message}`);
+        throw new Error(`Migration ${file} failed: ${(e as Error).message}`, { cause: e });
       }
     }
   } finally {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 /**
@@ -42,12 +43,34 @@ const schema = z.object({
   LLM_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   AI_DAILY_BUDGET_USD: z.coerce.number().default(5),
   AI_RATE_LIMIT_PER_MIN: z.coerce.number().int().default(20),
+  AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(10), // per IP, auth endpoints
   LOG_LEVEL: z.string().default('info'),
 });
 
 export type AppConfig = z.infer<typeof schema>;
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+/**
+ * Docker/K8s secret injection: for any KEY, if KEY_FILE is set (e.g. /run/secrets/jwt_access),
+ * the value is read from that file. Secrets never need to appear in the environment or image.
+ */
+function withFileSecrets(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const [k, v] of Object.entries(env)) {
+    // only keys this service knows about (ignore unrelated *_FILE vars such as PIP_CONFIG_FILE)
+    if (k.endsWith('_FILE') && v && (k.slice(0, -5) in schema.shape || k === 'DB_PASSWORD_FILE')) {
+      try {
+        out[k.slice(0, -5)] = readFileSync(v, 'utf8').trim();
+      } catch {
+        throw new Error(`Cannot read secret file for ${k.slice(0, -5)}`);
+      }
+    }
+  }
+  return out;
+}
+
+export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
+  const env = withFileSecrets(rawEnv);
+  if (env.DATABASE_URL?.includes('${DB_PASSWORD}') && env.DB_PASSWORD) env.DATABASE_URL = env.DATABASE_URL.replace('${DB_PASSWORD}', encodeURIComponent(env.DB_PASSWORD));
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');

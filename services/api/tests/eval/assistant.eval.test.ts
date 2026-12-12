@@ -10,6 +10,7 @@ import YAML from 'yaml';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, login, resetDb, topUp, useFakeAnalytics } from '../helpers/harness.js';
 import { MockProvider, setProvider } from '../../src/modules/ai/provider.js';
+import { loadPrompt } from '../../src/modules/ai/prompts.js';
 import { _resetRate } from '../../src/modules/ai/assistant.service.js';
 
 const root = resolve(process.cwd(), '../..');
@@ -94,7 +95,7 @@ describe('assistant evaluation suite', () => {
       no_critical_failures: criticalFailures.length === 0,
     };
     mkdirSync(resolve(root, 'evals/reports'), { recursive: true });
-    writeFileSync(resolve(root, 'evals/reports/assistant-latest.json'), JSON.stringify({ dataset: 'assistant_golden_v1', prompt: 'assistant.grounded_answer@v2', model: 'mock-fin-1', generatedAt: new Date().toISOString(), metrics, thresholds, gate, criticalFailures, results }, null, 2));
+    writeFileSync(resolve(root, 'evals/reports/assistant-latest.json'), JSON.stringify({ dataset: 'assistant_golden_v1', prompt: `assistant.grounded_answer@${loadPrompt('assistant.grounded_answer').version}`, model: 'mock-fin-1', generatedAt: new Date().toISOString(), metrics, thresholds, gate, criticalFailures, results }, null, 2));
     expect(results.filter((r) => !r.pass).map((r) => `${r.id}:${JSON.stringify(r.checks)}`)).toEqual([]);
     expect(gate).toEqual(Object.fromEntries(Object.keys(gate).map((k) => [k, true])));
   });
