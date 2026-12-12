@@ -1,0 +1,5 @@
+# Normalise line endings: scripts that run inside Linux containers must keep LF even on Windows checkouts.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary

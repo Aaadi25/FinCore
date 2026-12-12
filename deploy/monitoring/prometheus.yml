@@ -1,0 +1,9 @@
+global: { scrape_interval: 15s }
+rule_files: [alerts.yml]
+scrape_configs:
+  - job_name: api
+    metrics_path: /metrics
+    authorization: { credentials_file: /etc/prometheus/token }  # internal service token (prod)
+    static_configs: [{ targets: ["api:4000"] }]
+  - job_name: analytics
+    static_configs: [{ targets: ["analytics:8000"] }]

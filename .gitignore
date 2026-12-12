@@ -16,3 +16,6 @@ test-results/
 backups/*.enc
 backups/*.dump
 .DS_Store
+secrets/
+backups/
+deploy/monitoring/token

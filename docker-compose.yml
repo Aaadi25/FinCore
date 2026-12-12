@@ -1,0 +1,165 @@
+# FinCore local / development stack.   docker compose up -d --build
+# Networks: "edge" = things a browser reaches (web, api); "backend" = internal only (db, redis, analytics).
+name: fincore
+
+x-api-env: &api-env
+  NODE_ENV: ${NODE_ENV:-development}
+  PORT: "4000"
+  DATABASE_URL: postgres://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
+  REDIS_URL: redis://redis:6379
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+  WEBHOOK_SECRET_SIMPAY: ${WEBHOOK_SECRET_SIMPAY:-}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+  ANALYTICS_URL: http://analytics:8000
+  CORS_ORIGINS: http://localhost:3000
+  DEV_EXPOSE_OTP: ${DEV_EXPOSE_OTP:-true}
+  AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-10}
+  TRANSFER_FEE_FIXED: ${TRANSFER_FEE_FIXED:-0.25}
+  TRANSFER_FEE_BPS: ${TRANSFER_FEE_BPS:-50}
+  TRANSFER_CONFIRM_THRESHOLD: ${TRANSFER_CONFIRM_THRESHOLD:-1000.00}
+  TRANSFER_DAILY_LIMIT: ${TRANSFER_DAILY_LIMIT:-10000.00}
+  AI_ENABLED: ${AI_ENABLED:-true}
+  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_MODEL: ${LLM_MODEL:-mock-fin-1}
+  LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD:-5}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fincore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-fincore}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 128m
+    restart: unless-stopped
+
+  # one-shot: migrations + demo seed (idempotent; safe to re-run)
+  migrate:
+    init: true
+    build: { context: ., dockerfile: services/api/Dockerfile, target: dev }
+    environment: *api-env
+    command: ["sh", "-c", "npx tsx src/db/migrate.ts && npx tsx scripts/seed.ts"]
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [backend]
+    restart: "no"
+
+  # one-shot: knowledge-base ingestion pipeline (pgvector)
+  ingest:
+    init: true
+    build: { context: ., dockerfile: services/analytics/Dockerfile }
+    environment:
+      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+    command: ["python", "-m", "app.pipeline.ingest", "--dataset", "data/sample_v1", "--tenant", "fincore-demo"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [backend]
+    restart: "no"
+
+  api:
+    init: true
+    build: { context: ., dockerfile: services/api/Dockerfile, target: runtime }
+    environment: *api-env
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks: [edge, backend]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 1.0
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  worker:
+    init: true
+    build: { context: ., dockerfile: services/api/Dockerfile, target: runtime }
+    environment: *api-env
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    networks: [backend]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck: { disable: true }
+    mem_limit: 256m
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  analytics:
+    init: true
+    build: { context: ., dockerfile: services/analytics/Dockerfile }
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+      API_INTERNAL_URL: http://api:4000/internal/v1
+      AI_ENABLED: ${AI_ENABLED:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-mock-fin-1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-hash}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-hash-embed-v1}
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [backend]   # NOT reachable from the browser
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 1.0
+    restart: unless-stopped
+
+  web:
+    init: true
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: { NEXT_PUBLIC_API_URL: "${WEB_PUBLIC_API_URL:-http://localhost:4000}" }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { api: { condition: service_healthy } }
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    restart: unless-stopped
+
+networks:
+  edge: {}
+  backend: { internal: true }
+
+volumes:
+  pgdata: {}
+  redisdata: {}

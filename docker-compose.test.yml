@@ -1,0 +1,55 @@
+# Containerised test runner: every suite runs on Linux containers against a real Postgres (pgvector) + Redis,
+# so Windows hosts need only Docker Desktop. Always pass -p fincore-test (keeps it apart from the dev stack, whose
+# .env sets COMPOSE_PROJECT_NAME). The repo is bind-mounted; node_modules live in named volumes
+# (never mixed with Windows-installed modules).
+#
+#   docker compose -p fincore-test -f docker-compose.test.yml run --rm api-tests         # Vitest + coverage, assistant eval, incident sim
+#   docker compose -p fincore-test -f docker-compose.test.yml run --rm analytics-tests   # pytest + agent/retrieval evals
+#   docker compose -p fincore-test -f docker-compose.test.yml run --rm web-tests         # type check + Vitest/RTL
+#   docker compose -p fincore-test -f docker-compose.test.yml down -v
+name: fincore-test
+
+services:
+  testdb:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_USER: fincore, POSTGRES_PASSWORD: fincore, POSTGRES_DB: fincore_test }
+    volumes: ["./deploy/test/init-test-dbs.sql:/docker-entrypoint-initdb.d/01-init.sql:ro"]
+    ports: ["127.0.0.1:55432:5432"]   # also usable by natively-run tests (see RUN.md)
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U fincore -d fincore_test"], interval: 3s, timeout: 3s, retries: 30 }
+    tmpfs: [/var/lib/postgresql/data]
+
+  testredis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:56379:6379"]
+
+  api-tests:
+    image: node:22-alpine
+    working_dir: /repo/services/api
+    volumes: [".:/repo", "api_node_modules:/repo/services/api/node_modules"]
+    environment:
+      DATABASE_URL: postgres://fincore:fincore@testdb:5432/fincore_test
+      REDIS_URL: redis://testredis:6379
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx vitest run --coverage --reporter=default --reporter=junit --outputFile=test-results/junit.xml && npm run eval && npm run incident:sim"]
+    depends_on: { testdb: { condition: service_healthy }, testredis: { condition: service_started } }
+
+  analytics-tests:
+    image: python:3.13-slim
+    working_dir: /repo/services/analytics
+    volumes: [".:/repo"]
+    environment:
+      ANALYTICS_DATABASE_URL: postgresql://fincore:fincore@testdb:5432/fincore_pytest
+      INTERNAL_SERVICE_TOKEN: internal-test-token-0123456789
+      PYTHONDONTWRITEBYTECODE: "1"
+    command: ["sh", "-c", "pip install -q -r requirements-dev.txt && python -m pytest -q --junitxml=test-results/junit.xml -p no:cacheprovider && python -m app.evals"]
+    depends_on: { testdb: { condition: service_healthy } }
+
+  web-tests:
+    image: node:22-alpine
+    working_dir: /repo/apps/web
+    volumes: [".:/repo", "web_node_modules:/repo/apps/web/node_modules"]
+    environment: { NEXT_TELEMETRY_DISABLED: "1" }
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run typecheck && npm test"]
+
+volumes:
+  api_node_modules: {}
+  web_node_modules: {}

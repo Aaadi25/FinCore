@@ -1,0 +1,40 @@
+groups:
+  - name: fincore-core
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(fincore_http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(fincore_http_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "API 5xx rate above 2%" }
+      - alert: SlowTransfers
+        expr: histogram_quantile(0.95, sum by (le) (rate(fincore_http_request_duration_seconds_bucket{route="/transfers"}[5m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+      - alert: QueueBacklog
+        expr: fincore_queue_depth{state="waiting"} > 500
+        for: 10m
+        labels: { severity: page }
+      - alert: WebhookRejectionsSpike
+        expr: rate(fincore_webhooks_total{result="rejected"}[5m]) > 0.5
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "Many invalid webhook signatures (secret rotation or attack?)" }
+  - name: fincore-ai
+    rules:
+      - alert: AIFallbackRateHigh
+        expr: rate(fincore_ai_fallback_total[10m]) / clamp_min(rate(fincore_ai_requests_total[10m]), 0.001) > 0.2
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "More than 20% of assistant answers degraded/fallback" }
+      - alert: AILatencyBudget
+        expr: histogram_quantile(0.95, sum by (le) (rate(fincore_ai_latency_seconds_bucket[10m]))) > 8
+        for: 10m
+        labels: { severity: ticket }
+      - alert: AICostSpike
+        expr: increase(fincore_ai_cost_usd_total[1h]) > 1
+        labels: { severity: page }
+        annotations: { summary: "AI spend > $1/hour (daily budget $5). Consider disabling ai.assistant flag." }
+      - alert: AgentToolFailures
+        expr: sum(rate(fincore_agent_tool_calls_total{outcome!="ok"}[10m])) > 0.2
+        for: 10m
+        labels: { severity: ticket }

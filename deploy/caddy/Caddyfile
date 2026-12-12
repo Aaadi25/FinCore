@@ -1,0 +1,32 @@
+# Reverse proxy + TLS termination. Real domain => automatic Let's Encrypt; *.localhost => Caddy internal CA.
+{
+	# set ACME_EMAIL in deploy/env/<env>.env when using a real domain (Let's Encrypt contact)
+	email {$ACME_EMAIL:ops@fincore.localhost}
+}
+
+{$FINCORE_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# Internal service API, metrics and docs are never exposed publicly
+	@blocked path /internal/* /metrics
+	respond @blocked 404
+
+	@api path /v1/* /health/* /openapi.json /docs*
+	handle @api {
+		reverse_proxy api:4000 {
+			flush_interval -1   # stream SSE responses
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}
