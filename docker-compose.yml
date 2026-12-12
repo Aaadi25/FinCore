@@ -5,8 +5,9 @@ name: fincore
 x-api-env: &api-env
   NODE_ENV: ${NODE_ENV:-development}
   PORT: "4000"
-  DATABASE_URL: postgres://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
-  REDIS_URL: redis://redis:6379
+  DATABASE_URL: postgres://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-fincore}@postgres:5432/${POSTGRES_DB:-fincore}
+  # Redis is optional: set REDIS_URL= (empty) in .env to run jobs inline in the api without Redis/worker
+  REDIS_URL: ${REDIS_URL-redis://redis:6379}
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}
   JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
   WEBHOOK_SECRET_SIMPAY: ${WEBHOOK_SECRET_SIMPAY:-}
@@ -14,7 +15,7 @@ x-api-env: &api-env
   ANALYTICS_URL: http://analytics:8000
   CORS_ORIGINS: http://localhost:3000
   DEV_EXPOSE_OTP: ${DEV_EXPOSE_OTP:-true}
-  AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-10}
+  AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-60}   # prod overlay pins 10
   TRANSFER_FEE_FIXED: ${TRANSFER_FEE_FIXED:-0.25}
   TRANSFER_FEE_BPS: ${TRANSFER_FEE_BPS:-50}
   TRANSFER_CONFIRM_THRESHOLD: ${TRANSFER_CONFIRM_THRESHOLD:-1000.00}
@@ -32,7 +33,7 @@ services:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-fincore}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fincore}
       POSTGRES_DB: ${POSTGRES_DB:-fincore}
     volumes: [pgdata:/var/lib/postgresql/data]
     networks: [backend]
@@ -60,9 +61,9 @@ services:
   # one-shot: migrations + demo seed (idempotent; safe to re-run)
   migrate:
     init: true
-    build: { context: ., dockerfile: services/api/Dockerfile, target: dev }
+    build: { context: ./services/api, target: runtime }
     environment: *api-env
-    command: ["sh", "-c", "npx tsx src/db/migrate.ts && npx tsx scripts/seed.ts"]
+    command: ["npx", "tsx", "scripts/seed.ts"]   # runs migrations, then the idempotent demo seed (prints demo logins)
     depends_on: { postgres: { condition: service_healthy } }
     networks: [backend]
     restart: "no"
@@ -70,9 +71,9 @@ services:
   # one-shot: knowledge-base ingestion pipeline (pgvector)
   ingest:
     init: true
-    build: { context: ., dockerfile: services/analytics/Dockerfile }
+    build: { context: ./services/analytics }
     environment:
-      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
+      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-fincore}@postgres:5432/${POSTGRES_DB:-fincore}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
     command: ["python", "-m", "app.pipeline.ingest", "--dataset", "data/sample_v1", "--tenant", "fincore-demo"]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -81,12 +82,12 @@ services:
 
   api:
     init: true
-    build: { context: ., dockerfile: services/api/Dockerfile, target: runtime }
+    build: { context: ./services/api, target: runtime }
     environment: *api-env
     ports: ["127.0.0.1:4000:4000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
+      redis: { condition: service_healthy, required: false }
     networks: [edge, backend]
     read_only: true
     tmpfs: [/tmp]
@@ -99,12 +100,12 @@ services:
 
   worker:
     init: true
-    build: { context: ., dockerfile: services/api/Dockerfile, target: runtime }
+    build: { context: ./services/api, target: runtime }
     environment: *api-env
     command: ["node", "dist/worker.js"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
+      redis: { condition: service_healthy, required: false }
     networks: [backend]
     read_only: true
     tmpfs: [/tmp]
@@ -113,14 +114,14 @@ services:
     healthcheck: { disable: true }
     mem_limit: 256m
     stop_grace_period: 30s
-    restart: unless-stopped
+    restart: on-failure   # exits 0 by design when REDIS_URL is empty (jobs then run inline in the api)
 
   analytics:
     init: true
-    build: { context: ., dockerfile: services/analytics/Dockerfile }
+    build: { context: ./services/analytics }
     environment:
       NODE_ENV: ${NODE_ENV:-development}
-      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-}@postgres:5432/${POSTGRES_DB:-fincore}
+      ANALYTICS_DATABASE_URL: postgresql://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:-fincore}@postgres:5432/${POSTGRES_DB:-fincore}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       API_INTERNAL_URL: http://api:4000/internal/v1
       AI_ENABLED: ${AI_ENABLED:-true}
@@ -143,8 +144,7 @@ services:
   web:
     init: true
     build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+      context: ./apps/web
       args: { NEXT_PUBLIC_API_URL: "${WEB_PUBLIC_API_URL:-http://localhost:4000}" }
     ports: ["127.0.0.1:3000:3000"]
     depends_on: { api: { condition: service_healthy } }

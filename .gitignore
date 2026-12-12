@@ -19,3 +19,9 @@ backups/*.dump
 secrets/
 backups/
 deploy/monitoring/token
+venv/
+dump.rdb
+*.rdb
+.coverage
+htmlcov/
+*.tsbuildinfo

@@ -58,8 +58,9 @@ Tests: `tests/integration/auth.test.ts` (RBAC matrix, cross-tenant IDOR, lockout
 
 ## Known gaps (accepted for the simulation)
 
-* Services connect to Postgres as the owner role. Least-privilege roles (`fincore_analytics`, `fincore_readonly`) are defined
-  in `003_db_roles.sql` but not yet used for logins.
+* In the dev stack the services log in as the owner role for simplicity. The production overlay uses least-privilege logins
+  (`fincore_app`: DML only, no DELETE on ledger/journal/audit, no DDL; `fincore_analytics`: `ai` schema only, no money tables),
+  see `005_app_login_roles.sql` and [evidence/db-least-privilege.txt](evidence/db-least-privilege.txt).
 * The OTP is simulated (sandbox), with no real SMS or TOTP app. There is no WebAuthn.
 * There is no WAF, and IP rate limiting is in-memory (single instance).
 * HS256 shared secret. Use asymmetric keys (RS256 or EdDSA) and a KMS in a real system.

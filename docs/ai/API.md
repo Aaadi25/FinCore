@@ -1,12 +1,12 @@
 # AI, agent and tool API (Assessment 13 AI extension)
 
-All endpoints are in [`../openapi.yaml`](../openapi.yaml) under the **AI** tag. This page covers behaviour.
+All endpoints are in [`services/api/openapi.yaml`](../../services/api/openapi.yaml) under the **AI** tag. This page covers behaviour.
 
 ## Versions in use
 
 | Artifact | Version | Source |
 |---|---|---|
-| Assistant prompt | `assistant.grounded_answer@v2` (v1 approved for rollback) | `prompts/registry.yaml` |
+| Assistant prompt | `assistant.grounded_answer@v2` (v1 approved for rollback) | `services/api/prompts/registry.yaml` |
 | Agent workflow | `dispute_triage v1`, prompt `agent.dispute_triage@v1` | `services/analytics/app/agent/graph.py` |
 | Default model | `mock-fin-1` (deterministic, offline). `LLM_PROVIDER=openai_compatible` + `LLM_MODEL` for a real model. | env |
 | Embeddings | `hash-embed-v1`, 64-dim | `services/analytics/app/ai/embeddings.py` |

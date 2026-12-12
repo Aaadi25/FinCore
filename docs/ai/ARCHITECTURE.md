@@ -10,7 +10,7 @@ Two AI capabilities sit on top of the core platform. Neither can move money by i
 | Piece | Where |
 |---|---|
 | Assistant orchestration, guardrails, provider, flags, budget | `services/api/src/modules/ai/*`, `routes/ai.ts` |
-| Prompts (versioned YAML) and registry | `prompts/` |
+| Prompts (versioned YAML) and registry | `services/api/prompts/` (assistant), `services/analytics/prompts/` (agent) |
 | Retrieval (pgvector, filter-then-rank), ingestion pipeline | `services/analytics/app/ai/*`, `app/pipeline/ingest.py` |
 | Agent graph, tools, checkpoints, MCP adapter | `services/analytics/app/agent/*`, `app/main.py` (`/v1/agent/*`, `/mcp`) |
 | Evals | `evals/`, `services/api/tests/eval`, `services/analytics/app/evals.py` |

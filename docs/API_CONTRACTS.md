@@ -1,6 +1,6 @@
 # FinCore API contracts (Assessment 13)
 
-The machine-readable contract is [`openapi.yaml`](openapi.yaml), served live at `http://localhost:4000/docs` (Swagger UI)
+The machine-readable contract is [`services/api/openapi.yaml`](../services/api/openapi.yaml), served live at `http://localhost:4000/docs` (Swagger UI)
 and `/openapi.json`. The Postman collection is [`postman/FinCore.postman_collection.json`](../postman/FinCore.postman_collection.json).
 This page explains the **semantics** that a schema alone cannot carry.
 

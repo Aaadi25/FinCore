@@ -39,7 +39,11 @@ paths, no published DB port, secrets as files) and [evidence/backup-restore.txt]
 * Postgres listens only on the internal Docker network. No host port is published in staging or production.
 * `password_encryption=scram-sha-256`. The password comes from a Docker secret.
 * `003_db_roles.sql` defines `fincore_analytics` (read-write on the `ai` schema, SELECT on tenants and customers only, **no money tables**)
-  and `fincore_readonly` (reporting, with no access to users, tokens or MFA tables) as NOLOGIN roles for least-privilege grants. *Limitation:* the services still log in as the owner role (see SECURITY.md).
+  and `fincore_readonly` (reporting, with no access to users, tokens or MFA tables) as NOLOGIN roles for least-privilege grants.
+* `005_app_login_roles.sql` adds `fincore_app` (DML on app schemas; DELETE revoked on `ledger_entries`, `journal_transactions`, `audit_log`; no DDL).
+  In the production overlay `migrate` runs as the owner and gives these roles LOGIN with passwords from the Docker secrets
+  `app_db_password` and `analytics_db_password` (created by `scripts/gen-secrets.*`). api and worker log in as `fincore_app`,
+  analytics and ingest as `fincore_analytics`. Proof: [evidence/db-least-privilege.txt](evidence/db-least-privilege.txt).
 * The analytics service never writes ledger tables. It calls the api `/internal/*` with a service token.
 
 ## Backups and restore drill
@@ -62,7 +66,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file deplo
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | PR, push to main | api lint, types, migrations on an empty DB, Vitest with coverage, assistant eval gate · analytics pytest (JUnit report), agent and retrieval eval gate · web type check, unit tests, build · security: gitleaks, npm audit, pip-audit, Trivy fs · images: build all 3, Trivy image scan, compose up, Playwright E2E, ledger invariants · optional live-LLM smoke test (only on a push whose commit message contains `[llm-smoke]`, in the `llm-smoke` environment, non-blocking) |
-| `prompt-review.yml` | PR touching `prompts/`, `evals/` or the agent | validate prompts, run both eval suites, upload reports |
+| `prompt-review.yml` | PR touching `services/*/prompts/`, `evals/` or the agent | validate prompts, run both eval suites, upload reports |
 | `cd.yml` | tag `v*.*.*` or manual | build and push to GHCR with SBOM, cosign keyless sign → **staging** (auto) + smoke → **production** (environment with required reviewers = manual approval) → health check → automatic rollback to `PROD_PREVIOUS_VERSION` if it fails |
 
 The deploy steps are skipped (and marked as simulated) until `STAGING_HOST` and `PROD_HOST` repository variables and SSH key

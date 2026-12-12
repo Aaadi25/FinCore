@@ -2,6 +2,22 @@
 
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com), versions: [SemVer](https://semver.org).
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- Least-privilege DB logins `fincore_app` and `fincore_analytics` in the production overlay (`005_app_login_roles.sql`, new Docker secrets).
+- Next.js `proxy.ts` CSRF check comparing the Origin host with `X-Forwarded-Host`/`Host`; `/api/health` for the web container.
+- `docs/COVERAGE_MATRIX.md`: every brief item with status and proof.
+- `@vitest/coverage-v8` for web; config and CSRF tests.
+
+### Changed
+- Every env var has a safe default; empty values count as unset; production refuses missing or placeholder secrets.
+- Redis is optional (inline queue, worker exits 0). Postgres is published on host port 5433 (dev only).
+- Each Dockerfile builds from its own folder (Render Root Directory), non-root, with HEALTHCHECK and `$PORT`.
+  Prompts and the OpenAPI spec moved into the services that use them.
+- Web→API timeout is at least 60 s. `tsx` moved to dependencies; `npm run seed` prints demo logins.
+- `.gitignore` covers venv, dump.rdb, coverage, tsbuildinfo.
+
 ## [1.0.0] - 2026-12-12
 
 ### Added

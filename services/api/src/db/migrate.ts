@@ -19,6 +19,23 @@ export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = process.env.MIGRATIONS_DIR ?? join(here, '..', '..', 'migrations');
 
+function secretFromEnv(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (env[name]) return env[name];
+  const f = env[`${name}_FILE`];
+  return f ? readFileSync(f, 'utf8').trim() || undefined : undefined;
+}
+
+/**
+ * Least-privilege runtime logins (roles from 003/005). Only when a password is supplied
+ * (APP_DB_PASSWORD / ANALYTICS_DB_PASSWORD or their *_FILE Docker secrets); otherwise roles stay NOLOGIN.
+ */
+async function enableRuntimeLogins(client: pg.Client) {
+  for (const [role, env] of [['fincore_app', 'APP_DB_PASSWORD'], ['fincore_analytics', 'ANALYTICS_DB_PASSWORD']] as const) {
+    const pw = secretFromEnv(env);
+    if (pw) await client.query(`ALTER ROLE ${role} LOGIN PASSWORD ${client.escapeLiteral(pw)}`);
+  }
+}
+
 export async function migrate(databaseUrl = resolveDatabaseUrl()): Promise<string[]> {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
@@ -48,6 +65,7 @@ export async function migrate(databaseUrl = resolveDatabaseUrl()): Promise<strin
         throw new Error(`Migration ${file} failed: ${(e as Error).message}`, { cause: e });
       }
     }
+    await enableRuntimeLogins(client);
   } finally {
     await client.query('SELECT pg_advisory_unlock(727001)').catch(() => undefined);
     await client.end();

@@ -1,7 +1,14 @@
 import { getSession, setSession } from './session';
 import type { ApiErrorBody } from './types';
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+/** >= 60 s: free-tier hosts (e.g. Render) can take ~50 s to wake a sleeping API. */
+export const API_TIMEOUT_MS = Math.max(60_000, Number(process.env.NEXT_PUBLIC_API_TIMEOUT_MS) || 60_000);
+
+function withTimeout(signal?: AbortSignal): AbortSignal {
+  const t = AbortSignal.timeout(API_TIMEOUT_MS);
+  return signal && 'any' in AbortSignal ? AbortSignal.any([signal, t]) : (signal ?? t);
+}
 
 export class ApiError extends Error {
   constructor(
@@ -28,6 +35,7 @@ export function friendly(err: unknown): string {
     IDEMPOTENCY_IN_PROGRESS: 'Your previous request is still processing.',
     DEPENDENCY_UNAVAILABLE: 'A partner service is unavailable. Please retry shortly.',
     RATE_LIMITED: 'Too many requests. Please wait a moment.',
+    TIMEOUT: 'FinCore is taking too long to respond (it may be waking up). Please retry.',
     FORBIDDEN: 'You do not have permission for this action.',
   };
   return map[err.code] ?? err.message;
@@ -37,7 +45,7 @@ let refreshing: Promise<boolean> | null = null;
 async function tryRefresh(): Promise<boolean> {
   const s = getSession();
   if (!s) return false;
-  refreshing ??= fetch(`${API_URL}/v1/auth/refresh`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: s.refreshToken }) })
+  refreshing ??= fetch(`${API_URL}/v1/auth/refresh`, { signal: withTimeout(), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken: s.refreshToken }) })
     .then(async (r) => {
       if (!r.ok) {
         setSession(null);
@@ -69,8 +77,9 @@ export async function apiFetch<T = any>(path: string, opts: RequestOpts = {}, re
   if (opts.reauthToken) headers['x-reauth-token'] = opts.reauthToken;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: opts.signal });
-  } catch {
+    res = await fetch(`${API_URL}${path}`, { method: opts.method ?? 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: withTimeout(opts.signal) });
+  } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') throw new ApiError(0, 'TIMEOUT', 'FinCore is taking too long to respond (it may be waking up). Please retry.');
     throw new ApiError(0, 'NETWORK', 'Cannot reach FinCore. Check your connection.');
   }
   if (res.status === 401 && !retried && opts.auth !== false && (await tryRefresh())) return apiFetch<T>(path, opts, true);

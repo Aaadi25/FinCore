@@ -13,7 +13,7 @@ export interface PromptTemplate {
   model_params?: { temperature?: number; max_output_tokens?: number };
 }
 
-const dir = () => process.env.PROMPTS_DIR ?? resolve(process.cwd(), '../../prompts');
+const dir = () => process.env.PROMPTS_DIR ?? resolve(process.cwd(), 'prompts');
 
 /** Resolve active prompt version: emergency override env > registry for NODE_ENV. Only approved versions load. */
 export function loadPrompt(id: string): PromptTemplate {

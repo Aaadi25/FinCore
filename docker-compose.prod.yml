@@ -10,10 +10,12 @@ x-secret-env: &secret-env
   JWT_REFRESH_SECRET_FILE: /run/secrets/jwt_refresh_secret
   WEBHOOK_SECRET_SIMPAY_FILE: /run/secrets/webhook_secret_simpay
   INTERNAL_SERVICE_TOKEN_FILE: /run/secrets/internal_service_token
-  DB_PASSWORD_FILE: /run/secrets/db_password
-  DATABASE_URL: postgres://fincore:$${DB_PASSWORD}@postgres:5432/fincore
+  # least privilege: api + worker log in as fincore_app (DML only, no DDL, no DELETE on ledger/audit)
+  DB_PASSWORD_FILE: /run/secrets/app_db_password
+  DATABASE_URL: postgres://fincore_app:$${DB_PASSWORD}@postgres:5432/fincore
   NODE_ENV: ${APP_ENV:-production}
   DEV_EXPOSE_OTP: "false"
+  AUTH_RATE_LIMIT_PER_MIN: "10"
   CORS_ORIGINS: https://${FINCORE_DOMAIN:-fincore.localhost}
 
 services:
@@ -27,34 +29,40 @@ services:
   migrate:
     # one-shot job: forward-only migrations, then SYNTHETIC demo data (simulated environment).
     # Set SEED_DEMO=false in deploy/env/<env>.env to skip seeding.
-    build: { context: ., dockerfile: services/api/Dockerfile, target: dev }
+    # migrations run as the OWNER role and enable the runtime logins (fincore_app, fincore_analytics)
     environment:
       <<: *secret-env
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      DATABASE_URL: postgres://fincore:$${DB_PASSWORD}@postgres:5432/fincore
+      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+      ANALYTICS_DB_PASSWORD_FILE: /run/secrets/analytics_db_password
       SEED_DEMO: ${SEED_DEMO:-true}
-    command: ["sh", "-c", "npx tsx src/db/migrate.ts && if [ \"$$SEED_DEMO\" != \"false\" ]; then npx tsx scripts/seed.ts; fi"]
-    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, db_password]
+    command: ["sh", "-c", "node dist/db/migrate.js && if [ \"$$SEED_DEMO\" != \"false\" ]; then npx tsx scripts/seed.ts; fi"]
+    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, db_password, app_db_password, analytics_db_password]
 
   ingest:
     environment:
-      ANALYTICS_DATABASE_URL: postgresql://fincore:$${DB_PASSWORD}@postgres:5432/fincore
+      ANALYTICS_DATABASE_URL: postgresql://fincore_analytics:$${DB_PASSWORD}@postgres:5432/fincore
+      DB_PASSWORD_FILE: /run/secrets/analytics_db_password
       INTERNAL_SERVICE_TOKEN: ""
-    secrets: [db_password, { source: internal_service_token, target: INTERNAL_SERVICE_TOKEN }]
+    secrets: [analytics_db_password, { source: internal_service_token, target: INTERNAL_SERVICE_TOKEN }]
 
   api:
     ports: !reset []
     environment: *secret-env
-    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, db_password]
+    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, app_db_password]
 
   worker:
     environment: *secret-env
-    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, db_password]
+    secrets: [jwt_access_secret, jwt_refresh_secret, webhook_secret_simpay, internal_service_token, app_db_password]
 
   analytics:
     environment:
       NODE_ENV: ${APP_ENV:-production}
-      ANALYTICS_DATABASE_URL: postgresql://fincore:$${DB_PASSWORD}@postgres:5432/fincore
+      ANALYTICS_DATABASE_URL: postgresql://fincore_analytics:$${DB_PASSWORD}@postgres:5432/fincore
+      DB_PASSWORD_FILE: /run/secrets/analytics_db_password
       INTERNAL_SERVICE_TOKEN: ""
-    secrets: [db_password, { source: internal_service_token, target: INTERNAL_SERVICE_TOKEN }]
+    secrets: [analytics_db_password, { source: internal_service_token, target: INTERNAL_SERVICE_TOKEN }]
 
   web:
     ports: !reset []
@@ -92,6 +100,8 @@ services:
 
 secrets:
   db_password: { file: ./secrets/db_password.txt }
+  app_db_password: { file: ./secrets/app_db_password.txt }
+  analytics_db_password: { file: ./secrets/analytics_db_password.txt }
   jwt_access_secret: { file: ./secrets/jwt_access_secret.txt }
   jwt_refresh_secret: { file: ./secrets/jwt_refresh_secret.txt }
   webhook_secret_simpay: { file: ./secrets/webhook_secret_simpay.txt }

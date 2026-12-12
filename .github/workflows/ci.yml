@@ -122,14 +122,14 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: api, file: services/api/Dockerfile, target: runtime }
-          - { name: analytics, file: services/analytics/Dockerfile, target: "" }
-          - { name: web, file: apps/web/Dockerfile, target: "" }
+          - { name: api, dir: services/api, target: runtime }
+          - { name: analytics, dir: services/analytics, target: "" }
+          - { name: web, dir: apps/web, target: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
-        with: { context: ., file: "${{ matrix.file }}", target: "${{ matrix.target }}", load: true, tags: "fincore-${{ matrix.name }}:ci" }
+        with: { context: "${{ matrix.dir }}", target: "${{ matrix.target }}", load: true, tags: "fincore-${{ matrix.name }}:ci" }
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@0.28.0
         with: { image-ref: "fincore-${{ matrix.name }}:ci", severity: "HIGH,CRITICAL", exit-code: "1", ignore-unfixed: true }

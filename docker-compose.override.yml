@@ -1,0 +1,7 @@
+# Auto-loaded by plain `docker compose up` (dev only; the prod overlay and test runner pass -f explicitly).
+# Publishes Postgres on host port 5433 (5432 is often taken by a locally installed Postgres) for
+# psql / DBeaver / natively-run services:  postgres://fincore:fincore@localhost:5433/fincore
+services:
+  postgres:
+    ports: ["127.0.0.1:5433:5432"]
+    networks: [backend, edge]   # an internal-only network cannot publish ports

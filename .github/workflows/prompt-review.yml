@@ -2,7 +2,7 @@
 name: prompt-review
 on:
   pull_request:
-    paths: ["prompts/**", "evals/**", "services/analytics/app/agent/**", "services/api/src/modules/ai/**"]
+    paths: ["services/api/prompts/**", "services/analytics/prompts/**", "evals/**", "services/analytics/app/agent/**", "services/api/src/modules/ai/**"]
 permissions: { contents: read, pull-requests: write }
 jobs:
   validate-prompts:

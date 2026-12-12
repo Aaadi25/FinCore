@@ -1,0 +1,16 @@
+# Safe defaults + optional Redis (2026-12-12T09:48:29Z)
+
+## 1. dev stack started with an EMPTY .env (no variables at all)
+result: all services healthy, migrate+ingest exit 0, Postgres published on 127.0.0.1:5433
+
+## 2. REDIS_URL= (empty) and the redis container stopped
+api running exit=0
+redis exited exit=0
+worker exited exit=0
+worker-1  | {"level":40,"time":1797068884033,"service":"fincore-api","msg":"REDIS_URL not set: jobs run inline inside the api; worker exiting"}
+
+## top-up through the payment path with no Redis (job runs inline in the api)
+before 2564.68
+{"data":{"event":{"id":"evt_d703ce04445a0695","type":"payment_intent.succeeded"},"received":true,"duplicate":false},"req
+
+after 2604.68

@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-12T09:20:25.303Z",
+  "generatedAt": "2026-12-12T09:52:32.697Z",
   "database": "fincore_test",
   "passed": true,
   "timeline": [
     {
-      "t": "2026-12-12T09:20:23.678Z",
+      "t": "2026-12-12T09:52:31.096Z",
       "incident": "INC-2026-001",
       "step": "webhook storm: 20 deliveries of one event",
       "observed": {
@@ -15,7 +15,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.678Z",
+      "t": "2026-12-12T09:52:31.096Z",
       "incident": "INC-2026-001",
       "step": "provider_events rows for that event id",
       "observed": 1,
@@ -23,7 +23,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.681Z",
+      "t": "2026-12-12T09:52:31.098Z",
       "incident": "INC-2026-001",
       "step": "replayed delivery with 1h-old signature",
       "observed": 400,
@@ -31,7 +31,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.700Z",
+      "t": "2026-12-12T09:52:31.120Z",
       "incident": "INC-2026-001",
       "step": "reconciliation after failed settlement",
       "observed": {
@@ -42,7 +42,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.703Z",
+      "t": "2026-12-12T09:52:31.124Z",
       "incident": "INC-2026-001",
       "step": "direct SQL attempt to post a one-sided 999.00 credit",
       "observed": {
@@ -53,7 +53,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.841Z",
+      "t": "2026-12-12T09:52:31.243Z",
       "incident": "INC-2026-001",
       "step": "burst of 6 transfers in seconds -> risk alerts",
       "observed": {
@@ -63,25 +63,25 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.841Z",
+      "t": "2026-12-12T09:52:31.243Z",
       "incident": "INC-2026-001",
       "step": "transfer latency during incident (in-process, ms)",
       "observed": {
         "samples": [
-          22,
-          17,
-          18,
-          22,
-          19,
-          16
+          23,
+          16,
+          15,
+          16,
+          15,
+          14
         ],
-        "p95": 22
+        "p95": 23
       },
       "expected": "p95 < 1000 ms (SLO for SlowTransfers alert is 1 s)",
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:23.845Z",
+      "t": "2026-12-12T09:52:31.245Z",
       "incident": "INC-2026-001",
       "step": "ledger invariants after incident",
       "observed": {
@@ -97,7 +97,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.263Z",
+      "t": "2026-12-12T09:52:32.662Z",
       "incident": "AI-INC-2026-001",
       "step": "provider outage (primary + fallback fail)",
       "observed": {
@@ -108,7 +108,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.267Z",
+      "t": "2026-12-12T09:52:32.666Z",
       "incident": "AI-INC-2026-001",
       "step": "core banking during AI outage",
       "observed": 200,
@@ -116,7 +116,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.275Z",
+      "t": "2026-12-12T09:52:32.673Z",
       "incident": "AI-INC-2026-001",
       "step": "model returns fabricated citation S99",
       "observed": {
@@ -126,7 +126,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.285Z",
+      "t": "2026-12-12T09:52:32.682Z",
       "incident": "AI-INC-2026-001",
       "step": "kill switch ai.assistant=false",
       "observed": {
@@ -138,7 +138,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.298Z",
+      "t": "2026-12-12T09:52:32.693Z",
       "incident": "AI-INC-2026-001",
       "step": "recovery after fix + flag on",
       "observed": {
@@ -149,7 +149,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.298Z",
+      "t": "2026-12-12T09:52:32.693Z",
       "incident": "AI-INC-2026-001",
       "step": "ai.llm_requests telemetry (metadata only)",
       "observed": [
@@ -174,7 +174,7 @@
       "pass": true
     },
     {
-      "t": "2026-12-12T09:20:25.303Z",
+      "t": "2026-12-12T09:52:32.697Z",
       "incident": "ALL",
       "step": "audit hash chain verify",
       "observed": {

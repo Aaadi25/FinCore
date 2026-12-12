@@ -1,14 +1,19 @@
- Container fincore-testdb-1 Running 
- Container fincore-testredis-1 Creating 
- Volume fincore_api_node_modules Creating 
- Volume fincore_api_node_modules Created 
- Container fincore-testredis-1 Created 
- Container fincore-testredis-1 Starting 
- Container fincore-testredis-1 Started 
- Container fincore-testdb-1 Waiting 
- Container fincore-testdb-1 Healthy 
- Container fincore-api-tests-run-b6ddc558ef81 Creating 
- Container fincore-api-tests-run-b6ddc558ef81 Created 
+ Network fincore-test_default Creating 
+ Volume fincore-test_api_node_modules Creating 
+ Volume fincore-test_api_node_modules Created 
+ Network fincore-test_default Created 
+ Container fincore-test-testredis-1 Creating 
+ Container fincore-test-testdb-1 Creating 
+ Container fincore-test-testdb-1 Created 
+ Container fincore-test-testredis-1 Created 
+ Container fincore-test-testredis-1 Starting 
+ Container fincore-test-testdb-1 Starting 
+ Container fincore-test-testredis-1 Started 
+ Container fincore-test-testdb-1 Started 
+ Container fincore-test-testdb-1 Waiting 
+ Container fincore-test-testdb-1 Healthy 
+ Container fincore-test-api-tests-run-320a046fbe6a Creating 
+ Container fincore-test-api-tests-run-320a046fbe6a Created 
 
 added 322 packages in 5s
 npm notice
@@ -20,45 +25,45 @@ npm notice
  RUN  v5.1.2 /repo/services/api
       Coverage enabled with v8
 
- ✓ tests/integration/payments-ledger.test.ts (15 tests) 597ms
- ✓ tests/integration/transfers.test.ts (20 tests) 1111ms
+ ✓ tests/integration/payments-ledger.test.ts (15 tests) 541ms
+ ✓ tests/integration/transfers.test.ts (20 tests) 1081ms
    ✓ Assessment 07/12 — concurrency (3)
-     ✓ 20 concurrent transfers never overdraw the wallet and the ledger stays balanced 337ms
- ✓ tests/integration/ai.test.ts (20 tests) 1996ms
+     ✓ 20 concurrent transfers never overdraw the wallet and the ledger stays balanced 332ms
+ ✓ tests/integration/ai.test.ts (20 tests) 1944ms
    ✓ AI extension — grounded assistant (A01/A02) (11)
-     ✓ fails safely when the provider is down (retries then error event) 1410ms
- ✓ tests/eval/assistant.eval.test.ts (1 test) 1746ms
+     ✓ fails safely when the provider is down (retries then error event) 1408ms
+ ✓ tests/eval/assistant.eval.test.ts (1 test) 1736ms
    ✓ assistant evaluation suite (1)
-     ✓ meets release thresholds 1543ms
+     ✓ meets release thresholds 1536ms
  ✓ tests/integration/auth.test.ts (12 tests) 443ms
- ✓ tests/integration/capstone.test.ts (1 test) 573ms
+ ✓ tests/integration/capstone.test.ts (1 test) 591ms
    ✓ Capstone: concurrent transfers + duplicate webhooks + failed settlement + reversal (1)
-     ✓ keeps the ledger balanced and every account exact 442ms
- ✓ tests/unit/security.test.ts (14 tests) 10ms
+     ✓ keeps the ledger balanced and every account exact 449ms
+ ✓ tests/unit/security.test.ts (17 tests) 11ms
  ✓ tests/unit/money.test.ts (16 tests) 9ms
 
  Test Files  8 passed (8)
-      Tests  99 passed (99)
-   Start at  09:20:07
-   Duration  11.35s (tests 65%, import 30%, transform 4%, worker 1%, setup 1%)
+      Tests  102 passed (102)
+   Start at  09:52:15
+   Duration  11.10s (tests 65%, import 30%, transform 4%, worker 1%, setup 1%)
 
-    Isolate  8 workers spawned · ~99ms startup each (spawn + environment, per file)
-             at least ~696ms faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  8 workers spawned · ~92ms startup each (spawn + environment, per file)
+             at least ~642ms faster with isolate: false — reuses workers across files instead of one per file
 
 JUNIT report written to /repo/services/api/test-results/junit.xml
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   74.28 |    63.58 |   71.55 |   79.16 |                   
- src               |   33.92 |    20.58 |   24.13 |    38.2 |                   
+All files          |    74.4 |    63.79 |   71.95 |   79.26 |                   
+ src               |   33.04 |    19.44 |   24.13 |   36.95 |                   
   app.ts           |   73.07 |    36.84 |   63.63 |   73.91 | 56-64,67-72       
   server.ts        |       0 |        0 |       0 |       0 | 7-27              
-  worker.ts        |       0 |        0 |       0 |       0 | 17-60             
- src/config        |   81.81 |    68.42 |     100 |      85 |                   
-  index.ts         |   81.81 |    68.42 |     100 |      85 | 60-63             
- src/db            |   64.06 |    43.33 |   33.33 |   69.09 |                   
-  migrate.ts       |   58.53 |    31.81 |   28.57 |   62.16 | ...38,47-48,59-66 
+  worker.ts        |       0 |        0 |       0 |       0 | 17-65             
+ src/config        |   89.18 |       80 |     100 |   90.32 |                   
+  index.ts         |   89.18 |       80 |     100 |   90.32 | 77-80             
+ src/db            |   65.75 |    43.58 |   42.85 |   72.58 |                   
+  migrate.ts       |      62 |    35.48 |   44.44 |   68.18 | ...55,64-65,77-84 
   pool.ts          |   73.91 |       75 |      40 |   83.33 | 36-38             
  src/lib           |   66.66 |     43.9 |   67.85 |   71.92 |                   
   ...ticsClient.ts |   17.64 |        0 |      40 |   17.39 | 15-52             
@@ -122,14 +127,14 @@ All files          |   74.28 |    63.58 |   71.55 |   79.16 |
 
  RUN  v5.1.2 /repo/services/api
 
- ✓ tests/eval/assistant.eval.test.ts (1 test) 1754ms
+ ✓ tests/eval/assistant.eval.test.ts (1 test) 1724ms
    ✓ assistant evaluation suite (1)
-     ✓ meets release thresholds 1546ms
+     ✓ meets release thresholds 1525ms
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  09:20:19
-   Duration  2.62s (tests 70%, import 18%, transform 12%)
+   Start at  09:52:27
+   Duration  2.52s (tests 71%, import 17%, transform 11%)
 
 
 > @fincore/api@1.0.0 incident:sim
@@ -141,7 +146,7 @@ PASS  [INC-2026-001] replayed delivery with 1h-old signature  -> 400
 PASS  [INC-2026-001] reconciliation after failed settlement  -> {"status":201,"failedSettlementDetected":true}
 PASS  [INC-2026-001] direct SQL attempt to post a one-sided 999.00 credit  -> {"rejected":true,"balance":"250.0000"}
 PASS  [INC-2026-001] burst of 6 transfers in seconds -> risk alerts  -> {"alertsWithVelocityFlag":2}
-PASS  [INC-2026-001] transfer latency during incident (in-process, ms)  -> {"samples":[22,17,18,22,19,16],"p95":22}
+PASS  [INC-2026-001] transfer latency during incident (in-process, ms)  -> {"samples":[23,16,15,16,15,14],"p95":23}
 PASS  [INC-2026-001] ledger invariants after incident  -> {"balanced":true,"totalDebits":"372.1000","totalCredits":"372.1000","unbalancedJournals":[],"walletsWithDrift":[],"walletsWithHoldDrift":[],"ok":true}
 PASS  [AI-INC-2026-001] provider outage (primary + fallback fail)  -> {"status":200,"hasErrorEvent":true}
 PASS  [AI-INC-2026-001] core banking during AI outage  -> 200

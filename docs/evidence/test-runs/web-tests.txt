@@ -1,9 +1,9 @@
- Volume fincore_web_node_modules Creating 
- Volume fincore_web_node_modules Created 
- Container fincore-web-tests-run-1f22d5026996 Creating 
- Container fincore-web-tests-run-1f22d5026996 Created 
+ Volume fincore-test_web_node_modules Creating 
+ Volume fincore-test_web_node_modules Created 
+ Container fincore-test-web-tests-run-35b9a5d7f7d7 Creating 
+ Container fincore-test-web-tests-run-35b9a5d7f7d7 Created 
 
-added 145 packages in 10s
+added 156 packages in 10s
 npm notice
 npm notice New major version of npm available! 10.9.9 -> 12.2.3
 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
@@ -23,13 +23,14 @@ Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 
  RUN  v5.1.2 /repo/apps/web
 
- ✓ src/components/__tests__/ui.test.tsx (8 tests) 51ms
- ✓ src/components/__tests__/Assistant.test.tsx (4 tests) 249ms
- ✓ src/components/__tests__/TransferForm.test.tsx (7 tests) 373ms
+ ✓ src/components/__tests__/ui.test.tsx (8 tests) 67ms
+ ✓ src/components/__tests__/Assistant.test.tsx (4 tests) 295ms
+ ✓ src/components/__tests__/TransferForm.test.tsx (7 tests) 431ms
+ ✓ src/lib/__tests__/csrf.test.ts (5 tests) 5ms
 
- Test Files  3 passed (3)
-      Tests  19 passed (19)
-   Start at  09:20:45
-   Duration  1.30s (environment 52%, tests 23%, setup 9%, transform 8%, import 8%, worker 1%)
+ Test Files  4 passed (4)
+      Tests  24 passed (24)
+   Start at  09:53:02
+   Duration  1.57s (environment 54%, tests 22%, setup 9%, import 8%, transform 6%, worker 1%)
 
 EXIT 0

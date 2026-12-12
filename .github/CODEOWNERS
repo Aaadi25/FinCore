@@ -5,7 +5,8 @@
 /services/api/migrations/                @fincore/ledger-owners @fincore/dba
 /services/analytics/app/calc/            @fincore/ledger-owners
 # AI artefacts are reviewed software
-/prompts/                                @fincore/ai-owners
+/services/api/prompts/                   @fincore/ai-owners
+/services/analytics/prompts/             @fincore/ai-owners
 /evals/                                  @fincore/ai-owners
 /services/analytics/app/agent/           @fincore/ai-owners
 /services/api/src/modules/ai/            @fincore/ai-owners

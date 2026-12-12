@@ -46,6 +46,8 @@ The first build takes about 5 to 10 minutes. Check status:
 docker compose ps
 ```
 
+> `.env` can stay exactly as `.env.example` (every value has a safe default). No Redis? Set `REDIS_URL=` empty in `.env`; the queue runs inline.
+
 Everything should show `running (healthy)`. `migrate` and `ingest` show `exited (0)`, which is correct because they are one-shot jobs.
 
 Open:
@@ -55,6 +57,7 @@ Open:
 | Web app | http://localhost:3000 |
 | API docs (Swagger) | http://localhost:4000/docs |
 | API health | http://localhost:4000/health/ready |
+| Postgres (for DBeaver/psql) | `localhost:5433`, user `fincore`, password `fincore`, db `fincore` |
 
 **Login:** `alice@demo.fincore.test` / `FinCore-Demo-2026!`. The 6-digit code is shown on screen ("Demo mode code").
 Other users: `bob@…`, `support@…`, `analyst@…`, `finance@…`, `admin@…` (all `@demo.fincore.test`, same password).
@@ -79,9 +82,9 @@ docker compose -p fincore-test -f docker-compose.test.yml down -v
 ```
 
 Expected results:
-- `api-tests`: `Tests 99 passed`, then the assistant eval passes, then `ALL CHECKS PASSED` (incident simulation)
-- `analytics-tests`: `48 passed`, then a JSON eval report where every gate is `true`
-- `web-tests`: `Tests 19 passed`
+- `api-tests`: `Tests 102 passed`, then the assistant eval passes, then `ALL CHECKS PASSED` (incident simulation)
+- `analytics-tests`: `51 passed`, then a JSON eval report where every gate is `true`
+- `web-tests`: `Tests 24 passed`
 
 ### E2E browser tests (optional, needs Node 22 and the dev stack from step 2 running)
 
@@ -211,4 +214,6 @@ cd apps\web; npm ci; npm run typecheck; npm test; cd ..\..
 | Login says "Too many requests" | Wait 1 minute (auth rate limit, 60/min in dev via `AUTH_RATE_LIMIT_PER_MIN`). |
 | Build fails on `npm ci` / `pip install` | Check the internet or proxy connection in Docker Desktop → Settings → Resources → Proxies. |
 | Slow first start on Windows | Normal. Docker Desktop with WSL 2 needs 4 GB or more of RAM (Settings → Resources). |
+| `password authentication failed` after changing `POSTGRES_PASSWORD` | The volume keeps the old password: `docker compose down -v`, then `up -d --build`. |
+| Port 5433 busy | Change `127.0.0.1:5433` in `docker-compose.override.yml`. |
 | Line-ending errors in `.sh` files | `git config core.autocrlf false`, then re-checkout. The repo's `.gitattributes` forces LF for scripts. |

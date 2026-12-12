@@ -14,7 +14,12 @@ import './modules/payments/payments.service.js';
  * After the final attempt the job is written to failed_jobs (dead letter) for controlled recovery.
  * Also sweeps provider_events stuck in 'received' (e.g. Redis was down at ingest time).
  */
-const url = new URL(config.REDIS_URL);
+if (!config.REDIS_URL) {
+  // Redis is optional: without it the api runs every job inline, so there is nothing for a worker to do.
+  logger.warn('REDIS_URL not set: jobs run inline inside the api; worker exiting');
+  process.exit(0);
+}
+const url = new URL(config.REDIS_URL!);
 const connection = { host: url.hostname, port: Number(url.port || 6379), password: url.password || undefined };
 
 const worker = new Worker(

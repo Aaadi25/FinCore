@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("INTERNAL_SERVICE_TOKEN", "internal-test-token-0123456789")
-os.environ.setdefault("ANALYTICS_DATABASE_URL", "postgresql://fincore:fincore@localhost:5432/fincore_pytest")
-os.environ.setdefault("PROMPTS_DIR", str(Path(__file__).resolve().parents[3] / "prompts"))
+os.environ.setdefault("ANALYTICS_DATABASE_URL", "postgresql://fincore:fincore@localhost:55432/fincore_pytest")
+os.environ.setdefault("PROMPTS_DIR", str(Path(__file__).resolve().parents[1] / "prompts"))
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "api" / "migrations"
 DATASET = Path(__file__).resolve().parents[1] / "data" / "sample_v1"

@@ -1,0 +1,8 @@
+# Active prompt versions per environment for the analytics service (dispute-triage agent).
+# Reviewed by @fincore/ai-owners; rollback as in docs/ai/PROMPTS_AND_ROLLBACK.md.
+agent.dispute_triage:
+  development: v1
+  test: v1
+  staging: v1
+  production: v1
+  approved: [v1]

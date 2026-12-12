@@ -9,12 +9,28 @@ const bool = z
   .string()
   .optional()
   .transform((v) => v === 'true' || v === '1');
+const boolDefaultTrue = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined ? true : v === 'true' || v === '1'));
+
+/**
+ * Safe local defaults: with nothing but .env.example (or even an empty .env) the app starts in
+ * development. These placeholders are REFUSED when NODE_ENV=production (see loadConfig).
+ */
+const DEV_SECRET_DEFAULTS: Record<string, string> = {
+  JWT_ACCESS_SECRET: 'dev-only-access-secret-change-me-0123456789',
+  JWT_REFRESH_SECRET: 'dev-only-refresh-secret-change-me-012345678',
+  WEBHOOK_SECRET_SIMPAY: 'whsec_dev_only_change_me_0123',
+  INTERNAL_SERVICE_TOKEN: 'dev-only-internal-token-0123456789',
+};
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
-  DATABASE_URL: z.string().min(1),
-  REDIS_URL: z.string().default('redis://localhost:6379'),
+  DATABASE_URL: z.string().min(1).default('postgres://fincore:fincore@localhost:5433/fincore'),
+  // Redis is OPTIONAL: unset/empty => jobs run in-process (QUEUE_INLINE), no worker needed
+  REDIS_URL: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be >= 32 chars'),
   JWT_REFRESH_SECRET: z.string().min(32),
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().default(900),
@@ -27,12 +43,12 @@ const schema = z.object({
   INTERNAL_SERVICE_TOKEN: z.string().min(16),
   TRANSFER_CONFIRM_THRESHOLD: z.string().default('1000.00'),
   TRANSFER_DAILY_LIMIT: z.string().default('10000.00'),
-  TRANSFER_FEE_FIXED: z.string().default('0.00'),
-  TRANSFER_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(0),
+  TRANSFER_FEE_FIXED: z.string().default('0.25'),
+  TRANSFER_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(50),
   DEV_EXPOSE_OTP: bool, // dev/test only: return simulated OTP in response for demos
   QUEUE_INLINE: bool, // tests: run jobs synchronously instead of via BullMQ
   // ---- AI ----
-  AI_ENABLED: bool,
+  AI_ENABLED: boolDefaultTrue,
   LLM_PROVIDER: z.enum(['mock', 'openai_compatible']).default('mock'),
   LLM_BASE_URL: z.string().default('http://localhost:11434/v1'),
   LLM_API_KEY: z.string().optional(),
@@ -69,7 +85,15 @@ function withFileSecrets(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
-  const env = withFileSecrets(rawEnv);
+  // an empty value (e.g. `JWT_ACCESS_SECRET=` in .env, or `${X:-}` in compose) means "use the default"
+  const env = withFileSecrets(Object.fromEntries(Object.entries(rawEnv).filter(([, v]) => v !== undefined && v !== '')));
+  const production = env.NODE_ENV === 'production';
+  for (const [k, v] of Object.entries(DEV_SECRET_DEFAULTS)) {
+    if (!env[k]) {
+      if (production) throw new Error(`Invalid configuration: ${k} is required in production`);
+      env[k] = v;
+    }
+  }
   if (env.DATABASE_URL?.includes('${DB_PASSWORD}') && env.DB_PASSWORD) env.DATABASE_URL = env.DATABASE_URL.replace('${DB_PASSWORD}', encodeURIComponent(env.DB_PASSWORD));
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
@@ -79,6 +103,11 @@ export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): AppConfig {
   if (parsed.data.NODE_ENV === 'production' && parsed.data.DEV_EXPOSE_OTP) {
     throw new Error('DEV_EXPOSE_OTP must never be enabled in production');
   }
+  if (production && Object.entries(DEV_SECRET_DEFAULTS).some(([k, v]) => (parsed.data as any)[k] === v)) {
+    throw new Error('Invalid configuration: development placeholder secrets cannot be used in production');
+  }
+  // no Redis configured => run jobs inline (same handlers, same idempotency)
+  if (!parsed.data.REDIS_URL) parsed.data.QUEUE_INLINE = true;
   return parsed.data;
 }
 

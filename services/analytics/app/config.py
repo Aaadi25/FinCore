@@ -5,6 +5,9 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+DEV_INTERNAL_TOKEN = "dev-only-internal-token-0123456789"
+
+
 class Settings(BaseSettings):
     """All configuration from environment; secrets injected at runtime, never baked into images."""
 
@@ -12,8 +15,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=None, extra="ignore", secrets_dir="/run/secrets" if os.path.isdir("/run/secrets") else None)
 
     env: str = Field("development", alias="NODE_ENV")
-    database_url: str = Field("postgresql://fincore:fincore@localhost:5432/fincore", alias="ANALYTICS_DATABASE_URL")
-    internal_service_token: str = Field(..., alias="INTERNAL_SERVICE_TOKEN", min_length=16)
+    database_url: str = Field("postgresql://fincore:fincore@localhost:5433/fincore", alias="ANALYTICS_DATABASE_URL")
+    # same dev-only placeholder as the api, so the stack starts with an empty .env; refused in production
+    internal_service_token: str = Field(DEV_INTERNAL_TOKEN, alias="INTERNAL_SERVICE_TOKEN", min_length=16)
     api_internal_url: str = Field("http://localhost:4000/internal/v1", alias="API_INTERNAL_URL")
     ai_enabled: bool = Field(True, alias="AI_ENABLED")
     llm_provider: str = Field("mock", alias="LLM_PROVIDER")  # mock | openai_compatible
@@ -26,7 +30,7 @@ class Settings(BaseSettings):
     embedding_version: int = Field(1, alias="EMBEDDING_VERSION")
     max_concurrency: int = Field(8, alias="ANALYTICS_MAX_CONCURRENCY")
     rate_limit_per_min: int = Field(120, alias="ANALYTICS_RATE_LIMIT_PER_MIN")
-    prompts_dir: str = Field("../../prompts", alias="PROMPTS_DIR")
+    prompts_dir: str = Field("prompts", alias="PROMPTS_DIR")
 
 
 @lru_cache
@@ -35,11 +39,23 @@ def get_settings() -> Settings:
     for k in [k for k, v in os.environ.items() if v == ""]:
         del os.environ[k]
     s = Settings()  # type: ignore[call-arg]
-    pw = os.environ.get("DB_PASSWORD") or _read_secret("db_password")
+    if s.env == "production" and s.internal_service_token == DEV_INTERNAL_TOKEN:
+        raise RuntimeError("INTERNAL_SERVICE_TOKEN must be set in production (dev placeholder refused)")
+    pw = os.environ.get("DB_PASSWORD") or _read_file(os.environ.get("DB_PASSWORD_FILE")) or _read_secret("db_password")
     if "${DB_PASSWORD}" in s.database_url and pw:
         from urllib.parse import quote
-        s.database_url = s.database_url.replace("${DB_PASSWORD}", quote(pw))
+        s.database_url = s.database_url.replace("${DB_PASSWORD}", quote(pw, safe=""))
     return s
+
+
+def _read_file(path: str | None) -> str | None:
+    if not path:
+        return None
+    try:
+        with open(path) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
 
 
 def _read_secret(name: str) -> str | None:

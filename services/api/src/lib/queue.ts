@@ -22,7 +22,7 @@ export const QUEUE_NAME = 'fincore-jobs';
 let queue: Queue | null = null;
 function getQueue() {
   if (!queue) {
-    const url = new URL(config.REDIS_URL);
+    const url = new URL(config.REDIS_URL!);
     queue = new Queue(QUEUE_NAME, {
       connection: { host: url.hostname, port: Number(url.port || 6379), password: url.password || undefined },
     });

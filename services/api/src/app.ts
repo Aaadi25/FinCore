@@ -73,7 +73,7 @@ export function createApp() {
   }));
 
   // ---- API docs
-  const specPath = process.env.OPENAPI_PATH ?? resolve(process.cwd(), '../../docs/openapi.yaml');
+  const specPath = process.env.OPENAPI_PATH ?? resolve(process.cwd(), 'openapi.yaml');
   if (existsSync(specPath)) {
     const spec = YAML.parse(readFileSync(specPath, 'utf8'));
     app.get('/openapi.json', (_req, res) => res.json(spec));

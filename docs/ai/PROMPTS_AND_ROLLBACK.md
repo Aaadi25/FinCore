@@ -5,8 +5,8 @@ reviewed like ledger code.
 
 | Artifact | Location | Owner (CODEOWNERS) | Changed by |
 |---|---|---|---|
-| Prompt templates | `prompts/<area>/<id>.v<N>.yaml` (immutable once approved) | `@fincore/ai-owners` | A new file `v<N+1>` and never an edit of an approved version |
-| Active versions per environment | `prompts/registry.yaml` | `@fincore/ai-owners` | A one-line PR |
+| Prompt templates | `services/api/prompts/assistant/…`, `services/analytics/prompts/agent/…` (`<id>.v<N>.yaml`) (immutable once approved) | `@fincore/ai-owners` | A new file `v<N+1>` and never an edit of an approved version |
+| Active versions per environment | `services/<service>/prompts/registry.yaml` (each service owns its prompts, so its Docker image builds from its own folder) | `@fincore/ai-owners` | A one-line PR |
 | Agent graph | `services/analytics/app/agent/graph.py` (`WORKFLOW_VERSION`) | `@fincore/ai-owners` + `@fincore/ledger-owners` | PR. Runs store their workflow version. |
 | Tool schemas | Pydantic models in `app/agent/tools.py`, exported to [tool-schemas.json](tool-schemas.json) | `@fincore/ai-owners` | PR. `test_tool_schemas_are_complete` |
 | Golden datasets | `evals/datasets/*_v<N>` | `@fincore/ai-owners` | PR (new version file) |

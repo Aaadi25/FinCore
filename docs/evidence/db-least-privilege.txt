@@ -1,0 +1,26 @@
+# Least-privilege DB logins in the production-like overlay (2026-12-12T09:51:35Z)
+
+## roles
+fincore|t|t
+fincore_analytics|t|f
+fincore_app|t|f
+fincore_readonly|f|f
+
+## live connections by role (api/worker = fincore_app, analytics = fincore_analytics)
+fincore_analytics|1
+fincore_app|1
+
+## api (as fincore_app) writes through HTTPS: register a customer
+{"data":{"userId":"c7f47db7-d76c-41ac-b0eb-881f8771ec7c","customerId":"69b522fa-a8a8-4228-8803-124556b8c01f","walletId":"0cc6a5e0-3a3b-4ed5-
+
+
+## fincore_app cannot run DDL or delete ledger rows
+ERROR:  must be owner of table ledger_entries
+ERROR:  permission denied for table audit_log
+
+## fincore_analytics cannot read money tables
+ERROR:  permission denied for table ledger_entries
+12
+
+## HTTPS health
+{"status":"ready","checks":{"database":"ok"}}
