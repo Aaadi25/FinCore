@@ -22,7 +22,8 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:coverage": "vitest run --coverage",
-    "incident:sim": "tsx scripts/incident-sim.ts"
+    "incident:sim": "tsx scripts/incident-sim.ts",
+    "eval": "vitest run --config vitest.eval.config.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

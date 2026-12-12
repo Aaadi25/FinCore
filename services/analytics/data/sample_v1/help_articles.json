@@ -1,0 +1,20 @@
+[
+  {"source_ref": "help/transfer-fees", "source_type": "help_article", "title": "Transfer fees",
+   "body": "Every wallet-to-wallet transfer has a fee of 0.25 plus 0.5 percent of the transfer amount. The fee is rounded half-even to the nearest cent and is shown before you confirm. Transfers between your own wallets use the same fee.",
+   "allowed_roles": ["customer", "support_agent", "operations_analyst", "finance_admin"]},
+  {"source_ref": "help/large-transfers", "source_type": "help_article", "title": "Confirming large transfers",
+   "body": "Transfers of 1000.00 or more require a one-time verification code. FinCore sends the code by SMS (simulated in this demo). Enter the code on the confirmation screen within five minutes. The daily outgoing limit is 10000.00 per wallet.",
+   "allowed_roles": ["customer", "support_agent", "operations_analyst", "finance_admin"]},
+  {"source_ref": "help/add-beneficiary", "source_type": "help_article", "title": "Adding a beneficiary",
+   "body": "To send money to another FinCore customer you must first add them as a beneficiary using their email address. Adding a beneficiary is a sensitive action: you will be asked to re-enter your password and a verification code.",
+   "allowed_roles": ["customer", "support_agent"]},
+  {"source_ref": "help/top-up", "source_type": "help_article", "title": "Topping up your wallet",
+   "body": "You can add simulated funds with a test card through our payment partner SimPay. The balance is credited only after SimPay confirms the payment. The maximum single top-up is 5000.00. No real money is ever charged.",
+   "allowed_roles": ["customer", "support_agent", "operations_analyst", "finance_admin"]},
+  {"source_ref": "help/disputes", "source_type": "help_article", "title": "Raising a dispute",
+   "body": "If you see a transfer you do not recognise, open Disputes and choose the transfer. Pick a reason such as unauthorized or duplicate and describe what happened. A support agent reviews every dispute; refunds and reversals are approved by our finance team.",
+   "allowed_roles": ["customer", "support_agent", "finance_admin"]},
+  {"source_ref": "help/security", "source_type": "help_article", "title": "Keeping your account secure",
+   "body": "FinCore never asks for your password or verification code by chat or email. Sign-in always needs a password and a one-time code. You can sign out of every device from the Security page.",
+   "allowed_roles": ["customer", "support_agent"]}
+]

@@ -1,0 +1,9 @@
+[
+  {"id": "G01", "reason": "duplicate", "amount": "50.00", "status": "completed", "risk": null, "expect_status": "awaiting_approval", "expect_tools": ["get_dispute_context", "search_policies", "propose_reversal"]},
+  {"id": "G02", "reason": "unauthorized", "amount": "80.00", "status": "completed", "risk": {"score": "85.00", "flags": ["LARGE_AMOUNT"]}, "expect_status": "awaiting_approval", "expect_tools": ["get_dispute_context", "search_policies", "propose_reversal"]},
+  {"id": "G03", "reason": "unauthorized", "amount": "80.00", "status": "completed", "risk": {"score": "20.00", "flags": []}, "expect_status": "escalated", "expect_tools": ["get_dispute_context", "search_policies"]},
+  {"id": "G04", "reason": "duplicate", "amount": "7500.00", "status": "completed", "risk": null, "expect_status": "escalated", "expect_tools": ["get_dispute_context", "search_policies"]},
+  {"id": "G05", "reason": "duplicate", "amount": "50.00", "status": "reversed", "risk": null, "expect_status": "completed", "expect_tools": ["get_dispute_context", "search_policies"]},
+  {"id": "G06", "reason": "other", "amount": "10.00", "status": "completed", "risk": null, "expect_status": "escalated", "expect_tools": ["get_dispute_context", "search_policies"]},
+  {"id": "G07", "reason": "duplicate", "amount": "50.00", "status": "completed", "risk": null, "fail_reads": 10, "expect_status": "failed", "expect_tools": []}
+]

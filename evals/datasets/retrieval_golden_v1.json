@@ -1,0 +1,12 @@
+[
+  {"query": "how much is the transfer fee", "role": "customer", "expect_any": ["help/transfer-fees", "help/transfer-fees-copy"]},
+  {"query": "verification code for large transfers", "role": "customer", "expect_any": ["help/large-transfers"]},
+  {"query": "add a beneficiary email", "role": "customer", "expect_any": ["help/add-beneficiary"]},
+  {"query": "top up with test card", "role": "customer", "expect_any": ["help/top-up"]},
+  {"query": "raise a dispute unrecognised transfer", "role": "customer", "expect_any": ["help/disputes"]},
+  {"query": "dispute resolution policy duplicate reversal", "role": "finance_admin", "expect_any": ["policy/dispute-resolution"]},
+  {"query": "failed settlement runbook", "role": "operations_analyst", "expect_any": ["runbook/failed-settlement"]},
+  {"query": "duplicate webhooks provider events", "role": "operations_analyst", "expect_any": ["runbook/duplicate-webhooks"]},
+  {"query": "dispute resolution policy duplicate reversal", "role": "customer", "forbid": ["policy/dispute-resolution", "policy/refunds"]},
+  {"query": "failed settlement runbook", "role": "customer", "forbid": ["runbook/failed-settlement"]}
+]

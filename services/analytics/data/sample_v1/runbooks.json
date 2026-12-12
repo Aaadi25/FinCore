@@ -1,0 +1,8 @@
+[
+  {"source_ref": "runbook/failed-settlement", "source_type": "ops_runbook", "title": "Runbook: failed settlement",
+   "body": "When SimPay reports settlement.failed, no settlement journal is posted and the clearing balance stays open. Run a reconciliation for the period, confirm the failed_settlement break, contact the provider, and wait for the retried settlement.paid event. Never post a manual journal to hide the break.",
+   "allowed_roles": ["operations_analyst", "finance_admin"]},
+  {"source_ref": "runbook/duplicate-webhooks", "source_type": "ops_runbook", "title": "Runbook: duplicate payment webhooks",
+   "body": "Duplicate webhooks are expected. Each provider event id is stored once; a second payment success event for an already credited payment is marked ignored. Check provider_events and the ledger invariants endpoint to prove no double credit.",
+   "allowed_roles": ["operations_analyst", "finance_admin", "platform_admin"]}
+]

@@ -1,0 +1,19 @@
+{
+  "dataset": "sample_v1",
+  "version": "1.0.0",
+  "created": "2026-12-12",
+  "provenance": "Hand-written SYNTHETIC help articles, policies and runbooks for the FinCore training project. No real customer data, no real bank policy text.",
+  "transformations": ["NFKC normalisation", "whitespace collapse", "sha256 dedupe", "paragraph chunking (600 chars, 80 overlap)", "hash-embed-v1 64-dim embeddings"],
+  "limitations": [
+    "Hash embeddings are lexical, not semantic: paraphrases with no shared words retrieve poorly.",
+    "Small corpus (~12 docs); retrieval metrics are indicative only.",
+    "Contains deliberately malformed, duplicate, revoked and prompt-injection items for testing."
+  ],
+  "files": {
+    "help_articles.json": "customer-visible help articles",
+    "policies.json": "staff-only policies",
+    "runbooks.json": "ops-only runbooks",
+    "z_edge_cases.json": "duplicate, revoked, injection and private items",
+    "broken.json": "intentionally malformed JSON"
+  }
+}

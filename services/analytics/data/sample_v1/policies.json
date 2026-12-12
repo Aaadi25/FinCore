@@ -1,0 +1,8 @@
+[
+  {"source_ref": "policy/dispute-resolution", "source_type": "policy", "title": "Dispute resolution policy (staff)",
+   "body": "Duplicate charges confirmed by matching amount and beneficiary within 24 hours should be reversed. Unauthorized transfers with an open risk alert scoring 60 or more should be reversed after finance approval. Disputes over 5000.00 must be escalated to a senior finance administrator. A recommendation from the assistant is advisory and requires human approval.",
+   "allowed_roles": ["support_agent", "finance_admin"]},
+  {"source_ref": "policy/refunds", "source_type": "policy", "title": "Refund policy (staff)",
+   "body": "Refunds can only be issued by finance administrators, never exceed the original payment, and always require step-up authentication. A failed provider refund is compensated automatically by returning the funds to the wallet.",
+   "allowed_roles": ["finance_admin"]}
+]
