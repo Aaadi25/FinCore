@@ -45,7 +45,7 @@ jobs:
         run: npx vitest run --coverage --reporter=default --reporter=junit --outputFile=test-results/junit.xml
       - name: AI evaluation gate (assistant)
         run: npm run eval
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: api-test-results
@@ -76,7 +76,7 @@ jobs:
       - run: python -m pytest -q --junitxml=test-results/junit.xml
       - name: AI evaluation gate (agent + retrieval)
         run: python -m app.evals
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: analytics-test-results, path: "services/analytics/test-results\nevals/reports/agent-retrieval-latest.json" }
 
@@ -155,7 +155,7 @@ jobs:
         run: docker compose exec -T postgres psql -U fincore -d fincore -Atc "SELECT SUM(CASE WHEN direction='D' THEN amount ELSE -amount END) FROM ledger_entries" | grep -E '^0(\.0+)?$'
       - if: always()
         run: docker compose logs --no-color > compose-logs.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: e2e-artifacts, path: "apps/web/playwright-report\ncompose-logs.txt" }
 
