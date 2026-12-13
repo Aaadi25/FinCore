@@ -17,7 +17,7 @@ services:
     dockerfilePath: ./services/api/Dockerfile
     dockerContext: ./services/api
     # migrations + idempotent demo seed on every boot, then the API
-    dockerCommand: sh -c "npx tsx scripts/seed.ts && exec node dist/server.js"
+    dockerCommand: sh scripts/render-start.sh
     healthCheckPath: /health/live
     envVars:
       - key: NODE_ENV
@@ -55,7 +55,7 @@ services:
     dockerfilePath: ./services/analytics/Dockerfile
     dockerContext: ./services/analytics
     # load the help-centre knowledge base (retries while the API finishes migrations), then serve
-    dockerCommand: sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do python -m app.pipeline.ingest --dataset data/sample_v1 --tenant fincore-demo && break; sleep 20; done; exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers"
+    dockerCommand: sh app/render-start.sh
     healthCheckPath: /health/live
     envVars:
       - key: NODE_ENV
