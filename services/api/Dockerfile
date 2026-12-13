@@ -10,6 +10,15 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
+# Dev/test image with dev dependencies (migrate+seed via tsx, test runner)
+FROM deps AS dev
+ENV PROMPTS_DIR=/app/prompts OPENAPI_PATH=/app/openapi.yaml MIGRATIONS_DIR=/app/migrations
+COPY . ./
+USER node
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:${PORT:-4000}/health/live || exit 1
+CMD ["npx", "tsx", "src/server.ts"]
+
+# Runtime image is the LAST stage, so platforms without a build-target option (e.g. Render) build it by default.
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     PROMPTS_DIR=/app/prompts \
@@ -31,11 +40,3 @@ EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:${PORT:-4000}/health/live || exit 1
 # PID 1 signal handling: compose sets `init: true` (docker-init), no extra package needed
 CMD ["node", "dist/server.js"]
-
-# Dev/test image with dev dependencies (migrate+seed via tsx, test runner)
-FROM deps AS dev
-ENV PROMPTS_DIR=/app/prompts OPENAPI_PATH=/app/openapi.yaml MIGRATIONS_DIR=/app/migrations
-COPY . ./
-USER node
-HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 CMD wget -qO- http://127.0.0.1:${PORT:-4000}/health/live || exit 1
-CMD ["npx", "tsx", "src/server.ts"]

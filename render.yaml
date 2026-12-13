@@ -1,0 +1,89 @@
+# Render Blueprint (free plan): https://render.com/docs/blueprint-spec
+# Render dashboard -> New -> Blueprint -> pick this repo -> Apply.
+# Demo deployment: synthetic data, mock LLM, on-screen demo OTP (DEV_EXPOSE_OTP=true, NODE_ENV=staging).
+# Free services sleep after ~15 min idle; the first request can take ~1 minute to wake them.
+# If Render says a service name is taken, rename it here AND in the URLs below.
+
+databases:
+  - name: fincore-db
+    plan: free
+    region: singapore
+    databaseName: fincore
+    user: fincore
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: fincore-aaadi-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: ./services/api
+    # migrations + idempotent demo seed on every boot, then the API
+    dockerCommand: sh -c "npx tsx scripts/seed.ts && exec node dist/server.js"
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: DEV_EXPOSE_OTP
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase: { name: fincore-db, property: connectionString }
+      - key: REDIS_URL
+        value: ""
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET_SIMPAY
+        generateValue: true
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://fincore-aaadi-web.onrender.com
+      - key: ANALYTICS_URL
+        value: https://fincore-aaadi-ai.onrender.com
+      - key: AUTH_RATE_LIMIT_PER_MIN
+        value: "30"
+      - key: LLM_PROVIDER
+        value: mock
+      - key: AI_ENABLED
+        value: "true"
+
+  - type: web
+    name: fincore-aaadi-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./services/analytics/Dockerfile
+    dockerContext: ./services/analytics
+    # load the help-centre knowledge base (retries while the API finishes migrations), then serve
+    dockerCommand: sh -c "for i in 1 2 3 4 5 6 7 8 9 10; do python -m app.pipeline.ingest --dataset data/sample_v1 --tenant fincore-demo && break; sleep 20; done; exec uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT --proxy-headers"
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      - key: ANALYTICS_DATABASE_URL
+        fromDatabase: { name: fincore-db, property: connectionString }
+      - key: INTERNAL_SERVICE_TOKEN
+        fromService: { type: web, name: fincore-aaadi-api, envVarKey: INTERNAL_SERVICE_TOKEN }
+      - key: API_INTERNAL_URL
+        value: https://fincore-aaadi-api.onrender.com/internal/v1
+      - key: LLM_PROVIDER
+        value: mock
+      - key: EMBEDDING_PROVIDER
+        value: hash
+
+  - type: web
+    name: fincore-aaadi-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: ./apps/web
+    healthCheckPath: /api/health
+    envVars:
+      # passed to the Docker build as a build arg (baked into the browser bundle)
+      - key: NEXT_PUBLIC_API_URL
+        value: https://fincore-aaadi-api.onrender.com
