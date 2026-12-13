@@ -30,7 +30,7 @@ jobs:
           - { name: fincore-analytics, dir: services/analytics, target: "" }
           - { name: fincore-web, dir: apps/web, target: "" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify signatures
         run: echo "cosign verify --certificate-identity-regexp '${{ github.server_url }}/${{ github.repository }}' ... (see docs/DEPLOYMENT.md)"
       - name: Deploy to staging VM over SSH
@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production   # protected environment => required reviewers (manual approval)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Deploy to production VM
         env: { SSH_KEY: "${{ secrets.PROD_SSH_KEY }}", HOST: "${{ vars.PROD_HOST }}" }
         run: |
