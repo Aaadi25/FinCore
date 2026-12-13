@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build context: THIS folder (services/api), e.g. Render "Root Directory" = services/api.
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -19,7 +19,7 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 CMD wget 
 CMD ["npx", "tsx", "src/server.ts"]
 
 # Runtime image is the LAST stage, so platforms without a build-target option (e.g. Render) build it by default.
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production \
     PROMPTS_DIR=/app/prompts \
     OPENAPI_PATH=/app/openapi.yaml \
