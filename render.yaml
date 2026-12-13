@@ -4,13 +4,9 @@
 # Free services sleep after ~15 min idle; the first request can take ~1 minute to wake them.
 # If Render says a service name is taken, rename it here AND in the URLs below.
 
-databases:
-  - name: fincore-db
-    plan: free
-    region: singapore
-    databaseName: fincore
-    user: fincore
-    postgresMajorVersion: "16"
+# Database: external free Postgres (Neon, region AWS Singapore, pgvector supported).
+# Paste the Neon *direct* connection string (with ?sslmode=require) as DATABASE_URL on the api
+# and as ANALYTICS_DATABASE_URL on the ai service (Render asks for both; "sync: false" = set in dashboard).
 
 services:
   - type: web
@@ -29,7 +25,7 @@ services:
       - key: DEV_EXPOSE_OTP
         value: "true"
       - key: DATABASE_URL
-        fromDatabase: { name: fincore-db, property: connectionString }
+        sync: false
       - key: REDIS_URL
         value: ""
       - key: JWT_ACCESS_SECRET
@@ -65,7 +61,7 @@ services:
       - key: NODE_ENV
         value: staging
       - key: ANALYTICS_DATABASE_URL
-        fromDatabase: { name: fincore-db, property: connectionString }
+        sync: false
       - key: INTERNAL_SERVICE_TOKEN
         fromService: { type: web, name: fincore-aaadi-api, envVarKey: INTERNAL_SERVICE_TOKEN }
       - key: API_INTERNAL_URL
