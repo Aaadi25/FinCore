@@ -5,4 +5,4 @@ pydantic-settings==2.16.4
 psycopg[binary,pool]==3.3.10
 httpx==0.29.0
 prometheus-client==0.26.0
-PyYAML==6.0.4
+PyYAML==6.0.5
